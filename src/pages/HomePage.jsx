@@ -91,24 +91,24 @@ export function HomePage() {
           3. MINIMAL CATEGORY SUB-BAR (전체 / 여성)
           Full width, responsive, item count aligned on the right
           ========================================================= */}
-       <div
-         className="noeul-category-bar"
-         style={{
-           borderBottom: '1px solid #f0f0f0',
-           padding: '8px 12px',
-           display: 'flex',
-           justifyContent: 'space-between',
-           alignItems: 'center',
-           backgroundColor: '#ffffff',
-           position: 'sticky',
-           top: 0,
-           zIndex: 95,
-           width: '100%',
-           maxWidth: '100%',
-           boxSizing: 'border-box',
-         }}
-       >
-        {/* Left: Interactive Category Navigation Bar (전체 / 여성) */}
+      <div
+        className="noeul-category-bar"
+        style={{
+          borderBottom: '1px solid #f0f0f0',
+          padding: '8px 12px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          backgroundColor: '#ffffff',
+          position: 'sticky',
+          top: 0,
+          zIndex: 95,
+          width: '100%',
+          maxWidth: '100%',
+          boxSizing: 'border-box',
+        }}
+      >
+        {/* Left side: Interactive Category Navigation Bar (전체 / 여성) */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
           {[
             { key: 'all', label: t('nav.all') },
