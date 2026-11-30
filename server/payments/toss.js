@@ -26,9 +26,16 @@ export function createTossClient({ secretKey, fetchImpl = fetch, timeoutMs = 550
       });
       const result = await response.json();
       // 오류·시간 초과만으로 실제 청구되지 않았다고 판단할 수 없습니다.
-      if (!response.ok) fail('PAYMENT_RECONCILIATION_REQUIRED');
+      if (!response.ok) {
+        // 토스가 돌려준 실제 오류 코드를 남겨야 운영 로그에서 원인을 볼 수 있다.
+        console.error('[toss] API error', path.split('/')[1] || path, response.status, result?.code, result?.message);
+        fail('PAYMENT_RECONCILIATION_REQUIRED');
+      }
       return result;
-    } catch { fail('PAYMENT_RECONCILIATION_REQUIRED'); }
+    } catch (err) {
+      if (!(err instanceof PaymentError)) console.error('[toss] request failed', path.split('/')[1] || path, err?.name, err?.message);
+      fail('PAYMENT_RECONCILIATION_REQUIRED');
+    }
     finally { clearTimeout(timeout); }
   }
   return {
@@ -134,7 +141,7 @@ export function createPaymentService({ env, store, client = createTossClient({ s
         if (payment.status !== 'DONE') fail('PAYMENT_RECONCILIATION_REQUIRED');
         await store.completeConfirmation({ orderId, amount, paymentKey, userId }, payment);
         return { orderId, status: 'paid' };
-      } catch { fail('PAYMENT_RECONCILIATION_REQUIRED'); }
+      } catch (err) { console.error('[toss] confirm not completed', orderId, err?.code || err?.message); fail('PAYMENT_RECONCILIATION_REQUIRED'); }
     },
     async refund(input) {
       await ready();
@@ -152,7 +159,7 @@ export function createPaymentService({ env, store, client = createTossClient({ s
         if (!cancel || cancel.cancelStatus !== 'DONE' || cancel.cancelAmount !== input.amount || cancel.refundableAmount !== payment.balanceAmount) fail('PAYMENT_RECONCILIATION_REQUIRED');
         await store.completeRefund(input, payment);
         return { status: payment.status, balanceAmount: payment.balanceAmount };
-      } catch { fail('PAYMENT_RECONCILIATION_REQUIRED'); }
+      } catch (err) { console.error('[toss] refund not completed', input.orderId, err?.code || err?.message); fail('PAYMENT_RECONCILIATION_REQUIRED'); }
     },
     async webhook(body) {
       await ready();
