@@ -113,12 +113,12 @@ router.get('/content/settings', (req, res) => {
           payment_instructions_en: 'Please transfer the exact order amount to the bank account above, then upload your transfer screenshot / receipt. Once verified by our team, your order will be prepared for delivery.'
         },
         business_info: settings.business_info || {
-          company_name: '주식회사 페리어스엔지',
-          ceo: '박기성',
-          business_number: '610-88-00182',
-          address: '경기도 파주시 송학2길 62-3, 1층(야당동)',
+          company_name: '주식회사 로제나',
+          ceo: '김종성',
+          business_number: '548-87-03441',
+          address: '인천광역시 남동구 논고개로123번길 45, 609호(논현동, 태성프라자)',
           cs_email: 'noeulenterprises@gmail.com',
-          cs_phone: '010-8361-5305',
+          cs_phone: '032-422-7131',
           bank_account: '우리은행 1002340390276 박기성'
         },
         about_story: settings.about_story || {

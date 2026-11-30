@@ -47,16 +47,13 @@ export function Footer() {
       .then((res) => {
         if (cancelled || !res?.success || !res.data) return;
         const d = res.data;
+        // 상호·대표자·사업자등록번호·주소·통신판매업 신고번호·유선전화는 카드사 심사에서
+        // 사업자등록증과 1:1 대조하는 법정 표시 항목이라 검증된 src/config/business.js 값만 쓴다.
+        // (운영 DB business_info 행에 옛 법인 값이 남아 푸터를 덮어쓴 사고가 있었음)
+        // DB에서는 이메일만 덮어쓸 수 있다.
         setBiz((prev) => ({
           ...prev,
-          companyName: d.company_name || prev.companyName,
-          representative: d.ceo || prev.representative,
           email: d.cs_email || prev.email,
-          phone: d.cs_phone ? String(d.cs_phone).replace(/[^0-9]/g, '') : prev.phone,
-          phoneFormatted: d.cs_phone || prev.phoneFormatted,
-          address: d.address || prev.address,
-          businessNumber: d.business_number || prev.businessNumber,
-          ecommerceNumber: d.ecommerce_number || prev.ecommerceNumber,
         }));
       })
       .catch(() => {});
@@ -242,6 +239,7 @@ export function Footer() {
                 </div>
 
                 <div>
+                  <span style={{ color: '#636366' }}>통신판매업신고번호: </span>
                   <span style={{ color: '#8e8e93', fontFamily: 'monospace' }}>{biz.ecommerceNumber}</span>
                 </div>
               </div>
@@ -299,7 +297,7 @@ export function Footer() {
                     href={`tel:${biz.phone}`}
                     style={{ color: '#ffffff', fontWeight: 700, fontSize: '0.8125rem', textDecoration: 'none', letterSpacing: '0.02em' }}
                   >
-                    Phone: {biz.phoneFormatted}
+                    유선전화: {biz.phoneFormatted}
                   </a>
                 </div>
 

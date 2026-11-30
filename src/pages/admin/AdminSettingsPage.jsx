@@ -311,7 +311,7 @@ export function AdminSettingsPage() {
                       ...settings,
                       business_info: { ...settings.business_info, cs_phone: e.target.value }
                     })}
-                    placeholder="010-8361-5305"
+                    placeholder="032-422-7131"
                     className="form-input"
                   />
                 </div>
@@ -327,7 +327,7 @@ export function AdminSettingsPage() {
                     ...settings,
                     business_info: { ...settings.business_info, address: e.target.value }
                   })}
-                  placeholder="경기도 파주시 송학2길 62-3, 1층(야당동)"
+                  placeholder="인천광역시 남동구 논고개로123번길 45, 609호(논현동, 태성프라자)"
                   className="form-input"
                 />
               </div>
@@ -399,7 +399,7 @@ export function AdminSettingsPage() {
                 </div>
 
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">양말 배송비 (1~2kelas, 원)</label>
+                  <label className="form-label">양말 배송비 (1~2켤레, 원)</label>
                   <input
                     type="number"
                     value={settings.shipping_policy?.socks_fee ?? 3000}
@@ -412,7 +412,7 @@ export function AdminSettingsPage() {
                 </div>
 
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">양말 무료배송 기준 (kelas)</label>
+                  <label className="form-label">양말 무료배송 기준 (켤레)</label>
                   <input
                     type="number"
                     value={settings.shipping_policy?.socks_free_pairs ?? 3}
