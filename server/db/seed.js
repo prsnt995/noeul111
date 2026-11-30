@@ -185,9 +185,9 @@ export function seed() {
 
   // 5. Seed Site Settings (Bank Transfer, Business Info)
   const paymentInfo = {
-    bank_name: '우리은행 (Woori Bank)',
-    account_holder: '박기성',
-    account_number: '1002340390276',
+    bank_name: '',
+    account_holder: '주식회사 로제나',
+    account_number: '',
     currency: 'KRW',
     payment_instructions_ko: '주문 접수 후 위 계좌로 주문 금액을 정확히 입금하신 후, 결제 영수증(이체 확인증 또는 모바일 뱅킹 스크린샷)을 업로드해주세요. 관리자 입금 확인 후 즉시 배송이 준비됩니다.',
     payment_instructions_en: 'Please transfer the exact order amount to the bank account above, then upload your transfer screenshot / receipt. Once verified by our team, your order will be prepared for delivery.'
@@ -199,9 +199,9 @@ export function seed() {
     business_number: '548-87-03441',
     ecommerce_number: '제2026-인천남동구-1275호',
     address: '인천 남동구 논고개로 123번길, 45, 609호',
-    cs_phone: '032-422-7131',
+    cs_phone: '010-3940-7131',
     cs_email: 'noeulenterprises@gmail.com',
-    bank_account: '우리은행 1002340390276 박기성'
+    bank_account: ''
   };
 
   query.run('INSERT OR REPLACE INTO site_settings (key, value) VALUES (?, ?)', 'payment_info', JSON.stringify(paymentInfo));

@@ -1,4 +1,4 @@
-import { POLICY_VERSION } from '../src/config/business.js';
+import { POLICY_VERSION, business as verifiedBusiness } from '../src/config/business.js';
 import 'dotenv/config';
 import path from 'node:path';
 import express from 'express';
@@ -1126,7 +1126,20 @@ app.get('/api/v1/storefront/home', async (req, res) => {
 });
 
 const PUBLIC_CONTENT_KEYS = new Set(['home', 'menu', 'shipping', 'site', 'about_story', 'about', 'privacy', 'terms', 'refund-exchange', 'business-info', 'contact', 'business_info', 'payment_info', 'header_config']);
-app.get('/api/v1/content/:key', async (req, res) => { try { const key = req.params.key === 'public' ? 'shipping' : req.params.key; if (!PUBLIC_CONTENT_KEYS.has(key)) return error(res, 404, 'CONTENT_NOT_FOUND'); const { data, error: e } = await database().from('content').select('value').eq('key', key).eq('published', true).maybeSingle(); if (e || !data) return error(res, 404, 'CONTENT_NOT_FOUND'); res.json({ success: true, data: data.value }); } catch { error(res, 503, 'CONTENT_UNAVAILABLE'); } });
+app.get('/api/v1/content/:key', async (req, res) => { try { const key = req.params.key === 'public' ? 'shipping' : req.params.key; if (!PUBLIC_CONTENT_KEYS.has(key)) return error(res, 404, 'CONTENT_NOT_FOUND'); const { data, error: e } = await database().from('content').select('value').eq('key', key).eq('published', true).maybeSingle(); if (e || !data) return error(res, 404, 'CONTENT_NOT_FOUND'); res.json({ success: true, data: publicContentValue(key, data.value) }); } catch { error(res, 503, 'CONTENT_UNAVAILABLE'); } });
+// 카드사 심사·전자상거래법 표시 항목은 사업자등록증 기준 값(src/config/business.js)이 항상 이긴다.
+// 운영 DB content 행에 옛 법인(페리어스엔지·박기성·610-88-00182·파주) 값이 남아 공개 API로
+// 노출되던 문제 방지. 결제 계좌는 예금주가 로제나 법인이 아니면 공개하지 않는다.
+function publicContentValue(key, value) {
+  if (key === 'business_info') {
+    return { ...(value || {}), company_name: verifiedBusiness.companyName, ceo: verifiedBusiness.representative, business_number: verifiedBusiness.businessNumber, address: verifiedBusiness.address, cs_phone: verifiedBusiness.phoneFormatted, ecommerce_number: verifiedBusiness.ecommerceNumber, bank_account: '' };
+  }
+  if (key === 'payment_info') {
+    const holder = String(value?.account_holder || '');
+    if (!holder.includes('로제나')) return { currency: 'KRW' };
+  }
+  return value;
+}
 // Custom storefront pages (route /p/:slug) backed by the content table.
 // Authors publish key `page:<slug>` with {title_ko,title_en,content_ko,
 // content_en,banner_image}; unpublished/missing slugs 404 like before.

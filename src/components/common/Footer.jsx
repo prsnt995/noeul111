@@ -142,15 +142,10 @@ export function Footer() {
               </p>
 
               <div style={{ fontSize: '0.75rem', color: '#6e6e73' }}>
-                A business by{' '}
-                <a
-                  href="https://www.noeulenterprises.com/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ color: '#d1d1d6', fontWeight: 600, textDecoration: 'underline' }}
-                >
-                  NOEUL ENTERPRISES
-                </a>
+                운영사:{' '}
+                <span style={{ color: '#d1d1d6', fontWeight: 600 }}>
+                  주식회사 로제나 (ROJENA Co., Ltd.)
+                </span>
               </div>
             </div>
 
@@ -297,7 +292,7 @@ export function Footer() {
                     href={`tel:${biz.phone}`}
                     style={{ color: '#ffffff', fontWeight: 700, fontSize: '0.8125rem', textDecoration: 'none', letterSpacing: '0.02em' }}
                   >
-                    유선전화: {biz.phoneFormatted}
+                    전화번호: {biz.phoneFormatted}
                   </a>
                 </div>
 

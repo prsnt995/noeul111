@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'wouter';
 import { api } from '../utils/api.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
-import { Sparkles, MapPin, Clock, ArrowRight, ExternalLink } from 'lucide-react';
+import { Sparkles, MapPin, Clock, ArrowRight } from 'lucide-react';
 
 export function AboutPage() {
   const { t } = useLanguage();
@@ -38,21 +38,10 @@ export function AboutPage() {
 
         {/* Company attribution line */}
         <div style={{ marginTop: '16px', fontSize: '0.9375rem', color: 'var(--text-muted)' }}>
-          A business by{' '}
-          <a
-            href="https://www.noeulenterprises.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              color: 'var(--accent-sunset)',
-              fontWeight: 600,
-              textDecoration: 'underline',
-              textUnderlineOffset: '3px',
-              transition: 'color 0.2s ease',
-            }}
-          >
-            NOEUL ENTERPRISES
-          </a>
+          운영사{' '}
+          <span style={{ color: 'var(--accent-sunset)', fontWeight: 600 }}>
+            주식회사 로제나 (ROJENA Co., Ltd.)
+          </span>
         </div>
       </div>
 
@@ -198,20 +187,18 @@ export function AboutPage() {
         >
           <div>
             <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--accent-sunset)', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
-              PARENT COMPANY
+              운영사
             </span>
             <h3 style={{ fontSize: '1.25rem', fontWeight: 600, margin: '4px 0 4px', color: 'var(--text-primary)' }}>
-              NOEUL ENTERPRISES
+              주식회사 로제나 (ROJENA Co., Ltd.)
             </h3>
             <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-              노을(NOEUL)은 NOEUL ENTERPRISES의 패션 및 라이프스타일 공식 브랜드를 운영하고 있습니다.
+              노을(NOEUL)은 주식회사 로제나가 운영하는 패션 브랜드입니다.
             </p>
           </div>
 
           <a
-            href="https://www.noeulenterprises.com"
-            target="_blank"
-            rel="noopener noreferrer"
+            href="/business-info"
             className="btn-secondary"
             style={{
               padding: '10px 20px',
@@ -223,8 +210,7 @@ export function AboutPage() {
               borderRadius: '6px',
             }}
           >
-            <span>NOEUL ENTERPRISES</span>
-            <ExternalLink size={14} />
+            <span>사업자 정보</span>
           </a>
         </div>
       </div>

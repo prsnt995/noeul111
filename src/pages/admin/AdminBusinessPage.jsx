@@ -1223,7 +1223,7 @@ export function AdminBusinessPage() {
           <div style={{ textAlign: 'center', marginBottom: '24px' }}>
             <h2 style={{ fontSize: '1.4rem', fontWeight: 800, margin: 0 }}>손익 계산서 (Profit & Loss Statement)</h2>
             <p style={{ color: '#71717a', fontSize: '0.85rem', marginTop: '4px' }}>
-              회사명: 노을 (NOEUL ENTERPRISES) | 기준 기간: {ORDER_DATE_PERIODS.find(p => p.id === period)?.ko || '전체'}
+              회사명: 주식회사 로제나 (NOEUL) | 기준 기간: {ORDER_DATE_PERIODS.find(p => p.id === period)?.ko || '전체'}
             </p>
           </div>
 

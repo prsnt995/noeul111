@@ -211,4 +211,4 @@ Test files cover: auth gating, password auth, payments, SKU system, product save
 
 ## License
 
-Private — NOEUL ENTERPRISES
+Private — 주식회사 로제나 (ROJENA Co., Ltd.)

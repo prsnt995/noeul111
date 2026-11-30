@@ -255,7 +255,7 @@ export function generateBusinessExcelWorkbook({
   // Sheet N+3: Profit & Loss Statement (손익계산서)
   const pnlRows = [
     ['손익 계산서 (Profit and Loss Statement)'],
-    ['회사명', '노을 (NOEUL ENTERPRISES)'],
+    ['회사명', '주식회사 로제나 (NOEUL)'],
     ['기간', datePeriodLabel],
     [],
     ['항목 (Item)', '금액 (KRW)', '구성비 (%)'],

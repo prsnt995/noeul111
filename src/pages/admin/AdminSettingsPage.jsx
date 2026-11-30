@@ -177,7 +177,7 @@ export function AdminSettingsPage() {
                       ...settings,
                       payment_info: { ...settings.payment_info, bank_name: e.target.value }
                     })}
-                    placeholder="우리은행"
+                    placeholder="법인 계좌 은행명"
                     className="form-input"
                   />
                 </div>
@@ -192,7 +192,7 @@ export function AdminSettingsPage() {
                       ...settings,
                       payment_info: { ...settings.payment_info, account_holder: e.target.value }
                     })}
-                    placeholder="박기성"
+                    placeholder="주식회사 로제나"
                     className="form-input"
                   />
                 </div>
@@ -209,7 +209,7 @@ export function AdminSettingsPage() {
                       ...settings,
                       payment_info: { ...settings.payment_info, account_number: e.target.value }
                     })}
-                    placeholder="1002340390276"
+                    placeholder="주식회사 로제나 법인 계좌번호"
                     className="form-input"
                     style={{ fontFamily: 'monospace', fontWeight: 700 }}
                   />
@@ -279,7 +279,7 @@ export function AdminSettingsPage() {
                       ...settings,
                       business_info: { ...settings.business_info, ceo: e.target.value }
                     })}
-                    placeholder="박기성"
+                    placeholder="주식회사 로제나"
                     className="form-input"
                   />
                 </div>
@@ -311,7 +311,7 @@ export function AdminSettingsPage() {
                       ...settings,
                       business_info: { ...settings.business_info, cs_phone: e.target.value }
                     })}
-                    placeholder="032-422-7131"
+                    placeholder="010-3940-7131"
                     className="form-input"
                   />
                 </div>
