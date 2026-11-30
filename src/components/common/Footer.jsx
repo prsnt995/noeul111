@@ -292,7 +292,7 @@ export function Footer() {
                     href={`tel:${biz.phone}`}
                     style={{ color: '#ffffff', fontWeight: 700, fontSize: '0.8125rem', textDecoration: 'none', letterSpacing: '0.02em' }}
                   >
-                    전화번호: {biz.phoneFormatted}
+                    유선전화: {biz.phoneFormatted}
                   </a>
                 </div>
 

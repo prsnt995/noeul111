@@ -311,7 +311,7 @@ export function AdminSettingsPage() {
                       ...settings,
                       business_info: { ...settings.business_info, cs_phone: e.target.value }
                     })}
-                    placeholder="010-3940-7131"
+                    placeholder="032-422-7131"
                     className="form-input"
                   />
                 </div>

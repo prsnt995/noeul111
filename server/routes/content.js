@@ -118,7 +118,7 @@ router.get('/content/settings', (req, res) => {
           business_number: '548-87-03441',
           address: '인천광역시 남동구 논고개로123번길 45, 609호(논현동, 태성프라자)',
           cs_email: 'noeulenterprises@gmail.com',
-          cs_phone: '010-3940-7131',
+          cs_phone: '032-422-7131',
           bank_account: ''
         },
         about_story: settings.about_story || {

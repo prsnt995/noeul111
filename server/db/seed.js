@@ -199,7 +199,7 @@ export function seed() {
     business_number: '548-87-03441',
     ecommerce_number: '제2026-인천남동구-1275호',
     address: '인천 남동구 논고개로 123번길, 45, 609호',
-    cs_phone: '010-3940-7131',
+    cs_phone: '032-422-7131',
     cs_email: 'noeulenterprises@gmail.com',
     bank_account: ''
   };
