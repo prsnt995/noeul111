@@ -18,7 +18,7 @@ import { startExpiryWorker, runExpiryBatch } from '../server/workers/expiry.js';
 import { registerAdminRoutes } from './admin.js';
 import { rankRelated, averageRatings } from './related.js';
 import { normalizeHomeDoc } from '../src/utils/homeLayout.js';
-import { createPaymentService } from '../server/payments/toss.js';
+import { createPaymentService, setTossErrorSink } from '../server/payments/toss.js';
 import { runPaymentRecoveryBatch, startPaymentRecoveryWorker } from '../server/payments/recovery.js';
 import { createPaymentStore } from '../server/payments/store.js';
 import { registerPaymentRoutes } from '../server/payments/routes.js';
@@ -1465,6 +1465,14 @@ app.post('/api/v1/orders/:publicId/cancel', authenticate, cancelLimiter, async (
 // The public config endpoint remains disabled while either is missing.
 const paymentStore = createPaymentStore({ database });
 const paymentService = createPaymentService({ env, store: paymentStore });
+// 토스 결제 실패 사유를 비공개 content 행(ops:toss_errors, published=false)에 최근 30건 보관.
+// Vercel 로그 권한이 없어도 운영 DB에서 원인을 확인할 수 있게 하기 위함. 공개 API로는 노출되지 않음.
+setTossErrorSink(async (entry) => {
+  const key = 'ops:toss_errors';
+  const { data } = await database().from('content').select('value').eq('key', key).maybeSingle();
+  const entries = Array.isArray(data?.value?.entries) ? data.value.entries : [];
+  await database().from('content').upsert({ key, value: { entries: [entry, ...entries].slice(0, 30) }, published: false, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+});
 registerPaymentRoutes(app, {
   service: paymentService,
   authenticate, staff, stepUp, limiter: paymentLimiter, webhookLimiter, auditLog,

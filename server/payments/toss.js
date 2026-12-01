@@ -11,9 +11,21 @@ const key = value => typeof value === 'string' && value.length > 0 && value.leng
 const money = value => Number.isSafeInteger(value) && value > 0;
 const digest = value => createHash('sha256').update(value).digest('hex');
 
+// 토스 API 실패 사유를 운영자가 볼 수 있는 곳(앱에서 등록한 sink, 예: DB)에 남긴다.
+// 키·카드 정보는 절대 넣지 않는다. 기록 실패가 결제 흐름을 깨면 안 된다.
+let errorSink = null;
+export function setTossErrorSink(fn) { errorSink = typeof fn === 'function' ? fn : null; }
+const reportedFailure = () => Object.assign(new PaymentError('PAYMENT_RECONCILIATION_REQUIRED'), { reported: true });
+async function reportTossError(entry) {
+  const row = { at: new Date().toISOString(), ...entry };
+  console.error('[toss]', JSON.stringify(row));
+  if (!errorSink) return;
+  try { await errorSink(row); } catch { /* best effort */ }
+}
+
 export function createTossClient({ secretKey, fetchImpl = fetch, timeoutMs = 55000 }) {
   const cleanSecret = typeof secretKey === 'string' ? secretKey.trim().replace(/^['"]|['"]$/g, '') : '';
-  async function call(path, body, idempotencyKey) {
+  async function call(path, body, idempotencyKey, op = 'call', orderId = null) {
     if (!cleanSecret) fail('PAYMENTS_NOT_CONFIGURED');
     const controller = new globalThis.AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -27,23 +39,24 @@ export function createTossClient({ secretKey, fetchImpl = fetch, timeoutMs = 550
       const result = await response.json();
       // 오류·시간 초과만으로 실제 청구되지 않았다고 판단할 수 없습니다.
       if (!response.ok) {
-        // 토스가 돌려준 실제 오류 코드를 남겨야 운영 로그에서 원인을 볼 수 있다.
-        console.error('[toss] API error', path.split('/')[1] || path, response.status, result?.code, result?.message);
-        fail('PAYMENT_RECONCILIATION_REQUIRED');
+        // 토스가 돌려준 실제 오류 코드를 남겨야 운영에서 원인을 볼 수 있다.
+        await reportTossError({ op, orderId, httpStatus: response.status, code: result?.code || null, message: String(result?.message || '').slice(0, 300) });
+        throw reportedFailure();
       }
       return result;
     } catch (err) {
-      if (!(err instanceof PaymentError)) console.error('[toss] request failed', path.split('/')[1] || path, err?.name, err?.message);
-      fail('PAYMENT_RECONCILIATION_REQUIRED');
+      if (err?.reported) throw err;
+      await reportTossError({ op, orderId, httpStatus: null, code: err?.name || 'REQUEST_FAILED', message: String(err?.message || '').slice(0, 300) });
+      throw reportedFailure();
     }
     finally { clearTimeout(timeout); }
   }
   return {
-    confirm: input => call('/confirm', input, `confirm-${digest(input.orderId)}`),
-    retrieveOrder: orderId => call(`/orders/${encodeURIComponent(orderId)}`),
-    retrieve: paymentKey => call(`/${encodeURIComponent(paymentKey)}`),
+    confirm: input => call('/confirm', input, `confirm-${digest(input.orderId)}`, 'confirm', input.orderId),
+    retrieveOrder: orderId => call(`/orders/${encodeURIComponent(orderId)}`, undefined, undefined, 'retrieveOrder', orderId),
+    retrieve: paymentKey => call(`/${encodeURIComponent(paymentKey)}`, undefined, undefined, 'retrieve'),
     cancel: (paymentKey, reason, amount, operationId) => call(`/${encodeURIComponent(paymentKey)}/cancel`,
-      { cancelReason: reason, cancelAmount: amount }, `refund-${digest(operationId)}`),
+      { cancelReason: reason, cancelAmount: amount }, `refund-${digest(operationId)}`, 'cancel'),
   };
 }
 
@@ -134,14 +147,24 @@ export function createPaymentService({ env, store, client = createTossClient({ s
       const claim = await store.claimConfirmation({ orderId, amount, paymentKey, userId });
       if (claim?.state === 'paid') return { orderId, status: 'paid' };
       if (claim?.state !== 'claimed') fail('PAYMENT_RECONCILIATION_REQUIRED', 409);
+      let payment = null;
+      let step = 'toss-confirm';
       try {
-        const payment = await client.confirm({ orderId, amount, paymentKey });
+        payment = await client.confirm({ orderId, amount, paymentKey });
+        step = 'verify-response';
         verify(payment, { orderId, amount, paymentKey });
         // 가상계좌는 별도 입금·만료 계약 구현 전 비활성화합니다. 입금 대기는 성공이 아닙니다.
+        step = 'status-not-done';
         if (payment.status !== 'DONE') fail('PAYMENT_RECONCILIATION_REQUIRED');
+        step = 'db-complete';
         await store.completeConfirmation({ orderId, amount, paymentKey, userId }, payment);
         return { orderId, status: 'paid' };
-      } catch (err) { console.error('[toss] confirm not completed', orderId, err?.code || err?.message); fail('PAYMENT_RECONCILIATION_REQUIRED'); }
+      } catch (err) {
+        // 토스 호출 실패는 call()에서 이미 기록됨. 그 뒤 단계(응답 검증·DB 반영) 실패를 남긴다.
+        if (!err?.reported) await reportTossError({ op: 'confirm-flow', orderId, step, httpStatus: null, code: err?.code || err?.name || 'UNKNOWN',
+          message: String(err?.message || '').slice(0, 300), tossStatus: payment?.status || null, tossMethod: payment?.method || null });
+        fail('PAYMENT_RECONCILIATION_REQUIRED');
+      }
     },
     async refund(input) {
       await ready();
