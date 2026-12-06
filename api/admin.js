@@ -1,3 +1,4 @@
+import { sanitizeDetailBlocks, assembleDetailBlock } from '../src/utils/detailBlocks.js';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import multer from 'multer';
 import path from 'node:path';
@@ -781,62 +782,6 @@ export function registerAdminRoutes(app, ctx) {
   // Rich content blocks for the PDP band below the tabs. Strict: unknown
   // types / oversized payloads are rejected (400) so a bad client can't
   // store garbage the renderer would choke on.
-  const DETAIL_BLOCK_MAX = 50;
-  const detailBlockTypes = new Set(['heading', 'text', 'image', 'image_grid', 'divider', 'quote']);
-  function sanitizeDetailBlocks(raw) {
-    if (raw === undefined) return undefined;
-    if (!Array.isArray(raw) || raw.length > DETAIL_BLOCK_MAX) return null;
-    const clean = [];
-    let totalImages = 0;
-    const MAX_GRID_IMAGES = 50;
-    const MAX_TOTAL_IMAGES = 250;
-    for (const b of raw) {
-      if (!b || typeof b !== 'object' || !detailBlockTypes.has(b.type)) return null;
-      if (b.type === 'heading' || b.type === 'text') {
-        const t = b.text;
-        const cap = b.type === 'heading' ? 300 : 4000;
-        if (!t || typeof t !== 'object') return null;
-        const ko = String(t.ko || ''), en = String(t.en || '');
-        if (ko.length > cap || en.length > cap) return null;
-        clean.push({ type: b.type, text: { ko, en } });
-      } else if (b.type === 'divider') {
-        clean.push({ type: 'divider' });
-      } else if (b.type === 'quote') {
-        const t = b.text;
-        if (!t || typeof t !== 'object') return null;
-        const ko = String(t.ko || ''), en = String(t.en || '');
-        if (ko.length > 1000 || en.length > 1000) return null;
-        const author = String(b.author || '').slice(0, 100);
-        clean.push({ type: 'quote', text: { ko, en }, author });
-      } else if (b.type === 'image') {
-        if (typeof b.url !== 'string' || !b.url || b.url.length > 500) return null;
-        if (totalImages + 1 > MAX_TOTAL_IMAGES) return null;
-        totalImages += 1;
-        const cap = b.caption;
-        if (cap !== undefined && (typeof cap !== 'object' || cap === null)) return null;
-        const ko = String(cap?.ko || ''), en = String(cap?.en || '');
-        if (ko.length > 300 || en.length > 300) return null;
-        clean.push({ type: 'image', url: b.url, alt: String(b.alt || '').slice(0, 200), caption: { ko, en } });
-      } else {
-        const imgs = b.images;
-        if (!Array.isArray(imgs) || imgs.length === 0 || imgs.length > MAX_GRID_IMAGES) return null;
-        if (totalImages + imgs.length > MAX_TOTAL_IMAGES) return null;
-        totalImages += imgs.length;
-        const images = [];
-        for (const it of imgs) {
-          if (!it || typeof it !== 'object' || typeof it.url !== 'string' || !it.url || it.url.length > 500) return null;
-          const alt = String(it.alt || '').slice(0, 200);
-          const cap = it.caption;
-          if (cap !== undefined && (typeof cap !== 'object' || cap === null)) return null;
-          const cko = String(cap?.ko || ''), cen = String(cap?.en || '');
-          if (cko.length > 300 || cen.length > 300) return null;
-          images.push({ url: it.url, alt, caption: { ko: cko, en: cen } });
-        }
-        clean.push({ type: 'image_grid', images });
-      }
-    }
-    return clean;
-  }
 
   async function composeAdminProduct(p) {
     const [{ data: variants }, { data: media }, { data: cat }] = await Promise.all([
@@ -873,26 +818,6 @@ export function registerAdminRoutes(app, ctx) {
     };
   }
 
-  function assembleDetailBlock(block, images) {
-    if (block.type === 'image') {
-      return { type: 'image', url: block.url || '', alt: block.alt || '', caption: { ko: block.caption_ko || '', en: block.caption_en || '' } };
-    }
-    if (block.type === 'image_grid') {
-      return {
-        type: 'image_grid',
-        images: (images || []).sort((a, b) => a.sort_order - b.sort_order).map((im) => ({
-          url: im.url, alt: im.alt || '', caption: { ko: im.caption_ko || '', en: im.caption_en || '' },
-        })),
-      };
-    }
-    if (block.type === 'quote') {
-      return { type: 'quote', text: { ko: block.text_ko || '', en: block.text_en || '' }, author: block.author || '' };
-    }
-    if (block.type === 'divider') {
-      return { type: 'divider' };
-    }
-    return { type: block.type, text: { ko: block.text_ko || '', en: block.text_en || '' } };
-  }
 
   async function readDetailBlocks(productId) {
     const { data: blocks } = await database().from('product_detail_blocks').select('*').eq('product_id', productId).order('sort_order');
@@ -908,43 +833,8 @@ export function registerAdminRoutes(app, ctx) {
   }
 
   async function writeDetailBlocks(productId, blocks) {
-    const { data: existing } = await database().from('product_detail_blocks').select('id').eq('product_id', productId);
-    const ids = (existing || []).map((b) => b.id);
-    if (ids.length) {
-      await database().from('product_detail_images').delete().in('block_id', ids);
-    }
-    await database().from('product_detail_blocks').delete().eq('product_id', productId);
-    for (let i = 0; i < (blocks || []).length; i++) {
-      const b = blocks[i];
-      const row = {
-        product_id: productId,
-        type: b.type,
-        sort_order: i,
-        text_ko: b.text?.ko || '',
-        text_en: b.text?.en || '',
-        author: b.author || '',
-        url: b.url || null,
-        alt: b.alt || '',
-        caption_ko: b.caption?.ko || '',
-        caption_en: b.caption?.en || '',
-      };
-      const { data: inserted, error } = await database().from('product_detail_blocks').insert(row).select().maybeSingle();
-      if (error || !inserted) throw error || new Error('DETAIL_BLOCK_WRITE_FAILED');
-      if (b.type === 'image_grid') {
-        const imgs = (b.images || []).map((im, idx) => ({
-          block_id: inserted.id,
-          url: im.url,
-          alt: im.alt || '',
-          caption_ko: im.caption?.ko || '',
-          caption_en: im.caption?.en || '',
-          sort_order: idx,
-        }));
-        if (imgs.length) {
-          const { error: ie } = await database().from('product_detail_images').insert(imgs);
-          if (ie) throw ie;
-        }
-      }
-    }
+    const { error } = await database().rpc('save_product_detail_blocks', { p_product_id: productId, p_blocks: blocks || [] });
+    if (error) throw error;
   }
 
   function normalizeComboKey(key) {
@@ -1385,7 +1275,7 @@ export function registerAdminRoutes(app, ctx) {
           price, discount_price: discount, gender: ['men', 'women', 'unisex'].includes(b.gender) ? b.gender : 'women',
           best_rank: (b.best_rank === '' || b.best_rank == null) ? null : (Number.isInteger(Number(b.best_rank)) && Number(b.best_rank) >= 0 ? Number(b.best_rank) : null),
           is_active: (b.status || 'active') === 'active', is_new: !!b.is_new, is_best: !!b.is_best,
-          detail_blocks: detailBlocks || [],
+          detail_blocks: [],
         }).select().maybeSingle();
         if (e || !data) throw e || new Error('CREATE_FAILED');
         created = data;
@@ -1512,7 +1402,7 @@ export function registerAdminRoutes(app, ctx) {
       if (b.detail_blocks !== undefined) {
         const blocks = sanitizeDetailBlocks(b.detail_blocks);
         if (blocks === null) return error(res, 400, 'INVALID_DETAIL_BLOCKS');
-        patch.detail_blocks = blocks;
+        // The detail RPC updates the JSON mirror and normalized rows atomically.
       }
       if (Object.keys(patch).length) {
         const { error: e } = await database().from('products').update(patch).eq('id', p.id);

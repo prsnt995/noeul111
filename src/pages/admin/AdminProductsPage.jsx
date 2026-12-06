@@ -1,5 +1,7 @@
+import { sanitizeDetailBlocks } from '../../utils/detailBlocks.js';
 import React, { useState, useEffect, useMemo } from 'react';
 import { AdminLayout } from '../../components/admin/AdminLayout.jsx';
+import { DetailPosterEditor } from '../../components/admin/DetailPosterEditor.jsx';
 import { ImageUploader } from '../../components/admin/ImageUploader.jsx';
 import {
   PageHeader,
@@ -78,6 +80,8 @@ export function AdminProductsPage() {
   const page = Number(pv.page) || 1;
   const search = pv.search || '';
   const sort = { key: pv.sort || 'id', dir: pv.order === 'asc' ? 'asc' : 'desc' };
+  const [pendingPosters, setPendingPosters] = useState({});
+  const posterPending = Object.values(pendingPosters).some(Boolean);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -427,7 +431,7 @@ export function AdminProductsPage() {
           : type === 'divider'
             ? { type }
             : { type, images: [] };
-    setFormData((fd) => ({ ...fd, detail_blocks: [...fd.detail_blocks, blank] }));
+    setFormData((fd) => ({ ...fd, detail_blocks: [...fd.detail_blocks, type === 'detail_poster' ? { type, sections: [], alt: '' } : blank] }));
   };
   const updateDetailBlock = (i, patch) => {
     setFormData((fd) => ({
@@ -479,15 +483,20 @@ export function AdminProductsPage() {
     }
     const emptyColors = formData.colors.filter(c => !formData.sizes.some(sz => lengths.some(len => cellFilled(formData.variant_stock[comboKey(c, sz, len || '')]))));
     // Detail blocks: mirror backend caps so fixable mistakes never round trip.
+    if (posterPending) { showToast('이미지 업로드를 완료하거나 취소하세요.', 'error'); return; }
     const blocks = formData.detail_blocks || [];
     if (blocks.length > 50) {
       showToast('상세 블록은 최대 50개까지 저장할 수 있습니다.', 'error');
       return;
     }
+    if (sanitizeDetailBlocks(blocks) === null) { showToast('상세 콘텐츠 형식 또는 이미지 개수 제한을 확인하세요. (전체 이미지 최대 250개)', 'error'); return; }
     const emptyBlock = blocks.find(b => (
       (b.type === 'heading' || b.type === 'text') ? !String(b.text?.ko || '').trim() && !String(b.text?.en || '').trim()
         : b.type === 'image' ? !b.url
-          : !(b.images || []).length
+          : b.type === 'detail_poster' ? !b.sections?.length
+            : b.type === 'divider' ? false
+              : b.type === 'quote' ? !String(b.text?.ko || b.text?.en || '').trim()
+                : !(b.images || []).length
     ));
     if (emptyBlock) {
       showToast('비어 있는 상세 블록이 있습니다 — 내용을 채우거나 삭제하세요.', 'error');
@@ -1349,12 +1358,13 @@ export function AdminProductsPage() {
                   {detailDraft && (
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '12px', padding: '8px 10px', backgroundColor: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '6px' }}>
                       <span style={{ fontSize: '0.75rem', color: '#9a3412' }}>자동 저장된 초안이 있습니다.</span>
-                      <button type="button" className="btn-secondary" style={{ padding: '4px 8px', fontSize: '0.75rem' }} onClick={() => { setFormData((fd) => ({ ...fd, detail_blocks: detailDraft.blocks })); setDetailDraft(null); }}>초안 복원</button>
+                      <button type="button" className="btn-secondary" style={{ padding: '4px 8px', fontSize: '0.75rem' }} disabled={posterPending} onClick={() => { setFormData((fd) => ({ ...fd, detail_blocks: detailDraft.blocks })); setDetailDraft(null); }}>초안 복원</button>
                       <button type="button" className="btn-secondary" style={{ padding: '4px 8px', fontSize: '0.75rem' }} onClick={() => { const key = `noeul:detail-draft:${isEditMode ? editingId : 'new'}`; try { localStorage.removeItem(key); } catch {} setDetailDraft(null); }}>초안 삭제</button>
                     </div>
                   )}
 
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
+                    <button type="button" className="btn-secondary" onClick={() => addDetailBlock('detail_poster')}>+ 디자인 상세 페이지 업로드</button>
                     <button type="button" className="btn-secondary" onClick={() => addDetailBlock('heading')}>+ 제목</button>
                     <button type="button" className="btn-secondary" onClick={() => addDetailBlock('text')}>+ 텍스트</button>
                     <button type="button" className="btn-secondary" onClick={() => addDetailBlock('image')}>+ 이미지</button>
@@ -1370,15 +1380,15 @@ export function AdminProductsPage() {
                   )}
 
                   {formData.detail_blocks.map((block, i) => {
-                    const typeLabel = { heading: '제목', text: '텍스트', image: '이미지', image_grid: '이미지 그리드' }[block.type] || block.type;
+                    const typeLabel = { detail_poster: '디자인 상세 페이지', heading: '제목', text: '텍스트', image: '이미지', image_grid: '이미지 그리드' }[block.type] || block.type;
                     return (
                       <div
                         key={i}
-                        draggable
+                        draggable={!posterPending}
                         onDragStart={() => setDragBlockIndex(i)}
                         onDragOver={(e) => { e.preventDefault(); }}
                         onDrop={() => {
-                          if (dragBlockIndex === null || dragBlockIndex === i) return;
+                          if (posterPending || dragBlockIndex === null || dragBlockIndex === i) return;
                           setFormData((fd) => {
                             const next = [...fd.detail_blocks];
                             const [moved] = next.splice(dragBlockIndex, 1);
@@ -1395,10 +1405,10 @@ export function AdminProductsPage() {
                             {i + 1}. {typeLabel}
                           </span>
                           <span style={{ marginLeft: 'auto', display: 'flex', gap: '6px' }}>
-                            <button type="button" onClick={() => moveDetailBlock(i, -1)} disabled={i === 0} className="btn-secondary" style={{ padding: '4px 8px', fontSize: '0.75rem', opacity: i === 0 ? 0.4 : 1 }}>↑</button>
-                            <button type="button" onClick={() => moveDetailBlock(i, 1)} disabled={i === formData.detail_blocks.length - 1} className="btn-secondary" style={{ padding: '4px 8px', fontSize: '0.75rem', opacity: i === formData.detail_blocks.length - 1 ? 0.4 : 1 }}>↓</button>
-                            <button type="button" onClick={() => duplicateDetailBlock(i)} className="btn-secondary" style={{ padding: '4px 8px', fontSize: '0.75rem' }}>복제</button>
-                            <button type="button" onClick={() => removeDetailBlock(i)} className="btn-secondary" style={{ padding: '4px 8px', fontSize: '0.75rem', color: '#dc2626', borderColor: '#fecaca' }}>삭제</button>
+                            <button type="button" onClick={() => moveDetailBlock(i, -1)} disabled={posterPending || i === 0} className="btn-secondary" style={{ padding: '4px 8px', fontSize: '0.75rem', opacity: i === 0 ? 0.4 : 1 }}>↑</button>
+                            <button type="button" onClick={() => moveDetailBlock(i, 1)} disabled={posterPending || i === formData.detail_blocks.length - 1} className="btn-secondary" style={{ padding: '4px 8px', fontSize: '0.75rem', opacity: i === formData.detail_blocks.length - 1 ? 0.4 : 1 }}>↓</button>
+                            <button type="button" disabled={posterPending} onClick={() => duplicateDetailBlock(i)} className="btn-secondary" style={{ padding: '4px 8px', fontSize: '0.75rem' }}>복제</button>
+                            <button type="button" disabled={posterPending} onClick={() => removeDetailBlock(i)} className="btn-secondary" style={{ padding: '4px 8px', fontSize: '0.75rem', color: '#dc2626', borderColor: '#fecaca' }}>삭제</button>
                           </span>
                           <button type="button" onClick={() => setCollapsedDetailBlocks((prev) => { const n = new Set(prev); if (n.has(i)) n.delete(i); else n.add(i); return n; })} className="btn-secondary" style={{ padding: '4px 8px', fontSize: '0.75rem' }}>
                             {collapsedDetailBlocks.has(i) ? '펼치기' : '접기'}
@@ -1429,6 +1439,7 @@ export function AdminProductsPage() {
                           <p style={{ fontSize: '0.75rem', color: '#a1a1aa', margin: 0 }}>구분선 블록 — 저장 시 가로선으로 표시됩니다.</p>
                         )}
 
+                        {block.type === 'detail_poster' && <DetailPosterEditor uploadsBlocked={posterPending} block={block} onChange={patch => updateDetailBlock(i, patch)} onPendingChange={value => setPendingPosters(prev => prev[i] === value ? prev : { ...prev, [i]: value })} />}
                         {block.type === 'image' && (
                           <div>
                             <ImageUploader
@@ -1878,10 +1889,10 @@ export function AdminProductsPage() {
 
                 {/* Submit Action Buttons */}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', paddingTop: '16px', borderTop: '1px solid #e4e4e7' }}>
-                  <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary" disabled={saving}>
+                  <button type="button" onClick={() => setIsModalOpen(false)} className="btn-secondary" disabled={saving || posterPending}>
                     취소
                   </button>
-                  <button type="submit" className="btn-primary" style={{ backgroundColor: 'var(--accent-sunset)', opacity: saving ? 0.65 : 1 }} disabled={saving}>
+                  <button type="submit" className="btn-primary" style={{ backgroundColor: 'var(--accent-sunset)', opacity: saving ? 0.65 : 1 }} disabled={saving || posterPending}>
                     {saving ? '저장 중...' : isEditMode ? '수정 내용 저장하기' : '새 상품 등록 완료'}
                   </button>
                 </div>

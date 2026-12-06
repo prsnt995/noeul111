@@ -1,0 +1,14 @@
+.detail-poster { width: 100%; min-width: 0; margin: 0 0 24px; }
+.detail-poster > button { display: block; margin: 0 0 8px auto; }
+.poster-viewer { position: fixed; inset: 0; z-index: 10000; background: #fff; display: flex; flex-direction: column; }
+.poster-viewer-toolbar { display: flex; gap: 16px; align-items: center; padding: 12px; border-bottom: 1px solid #ddd; flex-shrink: 0; }
+.poster-viewer-toolbar button { min-width: 44px; min-height: 44px; }
+.poster-viewer-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y pinch-zoom; }
+.poster-editor { border: 1px dashed #bbb; padding: 12px; border-radius: 6px; }
+.poster-editor-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.poster-preview { max-height: 480px; overflow: auto; margin: 12px auto; background: white; }
+@media (max-width: 600px) { .detail-content-band.has-poster { padding: 16px 0 !important; } }
+
+.poster-editor input[type="file"] { max-width: 100%; }
+.poster-viewer-toolbar button { padding: 8px 12px; border: 1px solid #d4d4d8; border-radius: 6px; background: #fff; color: #18181b; cursor: pointer; }
+.poster-viewer-toolbar button:disabled { opacity: .4; cursor: default; }

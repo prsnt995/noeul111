@@ -76,7 +76,7 @@ describe('Product save — blocking loader (no clicks elsewhere, no double submi
   it('product save runs fenced and disables its buttons while saving', () => {
     const src = read('src/pages/admin/AdminProductsPage.jsx');
     expect(src.includes('runBusy('), 'save fenced').toBe(true);
-    expect(src.includes('disabled={saving}'), 'buttons disabled').toBe(true);
+    expect(src.includes('disabled={saving || posterPending}'), 'buttons disabled').toBe(true);
     expect(src.includes('저장 중...'), 'saving label').toBe(true);
   });
 });

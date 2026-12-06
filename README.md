@@ -168,6 +168,18 @@ Toss Payments integration with:
 - **Review flow:** A captured payment is always recorded as paid first. If stock/coupon finalization fails it is flagged `needs_review` instead of rolling back; an admin can finish it with `resolve-review` after fixing stock, or refund it.
 - **Admin repair:** `POST /api/v1/admin/payments/reconcile-stale` re-queries stale `confirming` rows, and `GET /api/v1/admin/payments/health` exposes queue counts plus missing Toss/webhook/cron secrets.
 
+## Designed product detail images
+
+In **Admin → Products → Edit → 상세 페이지 콘텐츠 블록**, choose **디자인 상세 페이지 업로드**. Upload a finished Korean design as JPG, PNG, or static WebP (up to 25 MB, 40 million pixels, and 40,000 pixels per edge). Add multiple designs one at a time and place ordinary text/photo blocks around them. Keep a separate gallery cover photo and enter price, sizes, colours, and stock normally.
+
+The browser preserves widths up to 1,600 px and prepares tall designs as seamless sections. Each design remains one movable/replacable editor item, with mobile/desktop previews. Customers can scroll the full design or open the enlarge viewer. Text inside an image does not reflow or translate; keep lettering large and put essential specifications in editable text too. Keep the original editable design with your team.
+
+Failed replacements preserve the existing design. Retry uploads only missing sections; cancel discards the pending replacement. Save is disabled until pending uploads finish or are cancelled. Uploaded files are not automatically deleted because other products may reuse them.
+
+**Release prerequisite:** apply `supabase/migrations/202612060001_detail_posters.sql` to the target Supabase database **before** deploying this code. It adds section dimensions and the `app.save_product_detail_blocks` RPC, which saves normalized detail rows and the JSON mirror atomically. Deploy frontend and API together. This migration is additive; do not remove it during a code rollback. Older application versions cannot edit/render poster blocks, so avoid rolling back to them after publishing posters.
+
+The local browser fixture is available at `/test/fixtures/detail-poster.html` under the Vite development server (not included in the production bundle). Its upload requests use the normal admin endpoint; automated checks should intercept them with test responses.
+
 ## Testing
 
 ```bash

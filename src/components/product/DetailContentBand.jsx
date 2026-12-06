@@ -1,3 +1,4 @@
+import { DetailPoster } from './DetailPoster.jsx';
 import React, { useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext.jsx';
 import { getOptimizedImageUrl, safeHttpUrl } from '../../utils/imageHelper.js';
@@ -25,12 +26,15 @@ export function DetailContentBand({ blocks: initialBlocks = [] }) {
 
   return (
     <section
+      className={`detail-content-band${blocks.some(b => b?.type === 'detail_poster') ? ' has-poster' : ''}`}
       aria-label="상세 콘텐츠"
       style={{ backgroundColor: '#f7f6f3', borderRadius: '8px', padding: '40px 24px', marginBottom: '64px' }}
     >
       <div style={{ maxWidth: '880px', margin: '0 auto' }}>
         {blocks.map((b, i) => {
           if (!b || typeof b !== 'object') return null;
+
+          if (b.type === 'detail_poster') return <DetailPoster key={i} block={b} />;
 
           if (b.type === 'heading') {
             const text = pick(b.text);
