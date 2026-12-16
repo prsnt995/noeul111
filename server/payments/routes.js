@@ -9,7 +9,7 @@ export function registerPaymentRoutes(app, { service, authenticate, staff, stepU
   };
   app.get('/api/v1/payments/toss/config', async (_req, res) => {
     let enabled = false;
-    try { enabled = await service.available(); } catch { /* DB schema/network not ready */ }
+    try { enabled = (await service.checkoutStatus()).enabled === true; } catch { /* DB schema/network not ready */ }
     res.set('Cache-Control', 'no-store').json({ success: true, data: { enabled } });
   });
   app.post('/api/v1/payments/toss/prepare', authenticate, limiter, run(req => service.prepare(req.body?.orderId, req.locals.session.user_id)));

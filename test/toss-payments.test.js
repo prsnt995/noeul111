@@ -209,7 +209,7 @@ describe('NOEUL merchant scope', () => {
     expect(JSON.stringify(result)).not.toContain(env.TOSS_RELAY_TOKEN);
   });
   it.each(['test_gck_old','live_gck_old',''])('uses only the production NOEUL relay with legacy public key %s', async oldKey => {
-    const prod = { ...env, VERCEL_ENV:'production', TOSS_CLIENT_KEY:oldKey, TOSS_EXPECTED_MID:'noeul5amfn',
+    const prod = { ...env, TOSS_RELAY_TOKEN:'a'.repeat(64), VERCEL_ENV:'production', TOSS_CLIENT_KEY:oldKey, TOSS_EXPECTED_MID:'noeul5amfn',
       TOSS_RELAY_URL:'https://rozena.co.kr/v1/noeul' };
     const { store } = fixture({ flagMerchantReview:vi.fn() });
     const client = { widget:vi.fn(async () => ({ mId:prod.TOSS_EXPECTED_MID, clientKey:'live_gck_from_relay',
