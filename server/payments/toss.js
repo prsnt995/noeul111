@@ -24,7 +24,7 @@ async function reportTossError(entry) {
   try { await errorSink(row); } catch { /* best effort */ }
 }
 
-export function createTossClient({ secretKey, fetchImpl = fetch, timeoutMs = 55000 }) {
+export function createTossClient({ secretKey, fetchImpl = fetch, timeoutMs = 55000, redactErrors = false }) {
   const cleanSecret = typeof secretKey === 'string' ? secretKey.trim().replace(/^['"]|['"]$/g, '') : '';
   async function call(path, body, idempotencyKey, op = 'call', orderId = null) {
     if (!cleanSecret) fail('PAYMENTS_NOT_CONFIGURED');
@@ -41,13 +41,13 @@ export function createTossClient({ secretKey, fetchImpl = fetch, timeoutMs = 550
       // 오류·시간 초과만으로 실제 청구되지 않았다고 판단할 수 없습니다.
       if (!response.ok) {
         // 토스가 돌려준 실제 오류 코드를 남겨야 운영에서 원인을 볼 수 있다.
-        await reportTossError({ op, orderId, httpStatus: response.status, code: result?.code || null, message: String(result?.message || '').slice(0, 300) });
+        await reportTossError({ op, orderId, httpStatus: response.status, code: result?.code || null, message: redactErrors ? undefined : String(result?.message || '').slice(0, 300) });
         throw reportedFailure();
       }
       return result;
     } catch (err) {
       if (err?.reported) throw err;
-      await reportTossError({ op, orderId, httpStatus: null, code: err?.name || 'REQUEST_FAILED', message: String(err?.message || '').slice(0, 300) });
+      await reportTossError({ op, orderId, httpStatus: null, code: err?.name || 'REQUEST_FAILED', message: redactErrors ? undefined : String(err?.message || '').slice(0, 300) });
       throw reportedFailure();
     }
     finally { clearTimeout(timeout); }
@@ -65,7 +65,7 @@ function relayClient({ url, token, mid }) {
   async function send(op, input) {
     try {
       const response = await fetch(url, {
-        method: 'POST', redirect: 'error', signal: globalThis.AbortSignal.timeout(55000),
+        method: 'POST', redirect: 'error', signal: globalThis.AbortSignal.timeout(op === 'widget' ? 4500 : 55000),
         headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
         body: JSON.stringify({ op, mid, ...input }),
       });
@@ -82,6 +82,7 @@ function relayClient({ url, token, mid }) {
     }
   }
   return {
+    widget: () => send('widget', {}),
     confirm: input => send('confirm', input),
     retrieve: paymentKey => send('retrieve', { paymentKey }),
     cancel: (paymentKey, reason, amount, operationId) => send('cancel', { paymentKey, reason, amount, operationId }),
@@ -96,8 +97,19 @@ export function createPaymentService({ env, store, client: injected }) {
   const client = injected || (live ? relayClient(config) : createTossClient({ secretKey: env.TOSS_SECRET_KEY }));
   const configured = () => config.configured && (!mid || typeof store?.flagMerchantReview === 'function')
     && required.every(name => typeof store?.[name] === 'function');
-  const available = async () => configured() && (!store.checkReady || await store.checkReady());
-  const ready = async () => { if (!await available()) fail('PAYMENTS_NOT_CONFIGURED'); };
+  const storeReady = async () => configured() && (!store.checkReady || await store.checkReady());
+  const ready = async () => { if (!await storeReady()) fail('PAYMENTS_NOT_CONFIGURED'); };
+  const widgetKey = async () => {
+    if (!live) return clientKey;
+    const widget = await client.widget();
+    if (widget?.mId !== mid || widget.variantKey !== variantKey || widget.agreementVariantKey !== agreementVariantKey
+      || !/^live_gck_\S+$/.test(widget.clientKey || '')) fail('PAYMENTS_NOT_CONFIGURED');
+    return widget.clientKey;
+  };
+  const available = async () => {
+    if (!await storeReady()) return false;
+    try { return Boolean(await widgetKey()); } catch { return false; }
+  };
   const guard = known => {
     if (known?.merchantReview) fail('PAYMENT_MID_MISMATCH', 409);
   };
@@ -128,9 +140,10 @@ export function createPaymentService({ env, store, client: injected }) {
       guard(order);
       if (order.status !== 'pending_payment' || order.recoveryRequired || order.canResume !== true) fail('ORDER_STATE_INVALID', 409);
       if (!money(order.amount) || order.currency !== 'KRW' || order.orderId !== orderId || !key(order.customerKey)) fail('ORDER_NOT_READY', 409);
+      const widgetClientKey = await widgetKey();
       await store.prepareAttempt(order);
       return { orderId, amount: order.amount, currency: 'KRW', orderName: String(order.orderName || 'NOEUL 주문').slice(0,100),
-        customerKey: order.customerKey, clientKey, variantKey, agreementVariantKey };
+        customerKey: order.customerKey, clientKey: widgetClientKey, variantKey, agreementVariantKey };
     },
     // 조회 실패는 미결제 증거가 아닙니다. 신규 승인/환불 호출 없이 조회만 수행합니다.
     async recover(orderId, userId, admin = false) {

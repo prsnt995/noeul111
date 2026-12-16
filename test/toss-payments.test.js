@@ -185,19 +185,35 @@ describe('Toss module (mock provider; no actual payments)', () => {
 
 describe('NOEUL merchant scope', () => {
   const env = {
-    TOSS_CLIENT_KEY: 'live_gck_fixture', TOSS_WIDGET_VARIANT_KEY: 'NOEUL',
+    TOSS_WIDGET_VARIANT_KEY: 'NOEUL',
     TOSS_AGREEMENT_VARIANT_KEY: 'AGREEMENT', TOSS_EXPECTED_MID: 'mockNoeul',
     TOSS_RELAY_URL: 'https://example.invalid/v1/noeul', TOSS_RELAY_TOKEN: 'a'.repeat(43),
   };
   it('requires dedicated configuration and never exposes relay credentials', async () => {
     const { store } = fixture({ flagMerchantReview: vi.fn() });
     for (const override of [{ TOSS_WIDGET_VARIANT_KEY: 'DEFAULT' }, { TOSS_EXPECTED_MID: '' },
-      { TOSS_SECRET_KEY: 'live_gsk_fixture' }, { VERCEL_ENV: 'preview' }, { TOSS_RELAY_TOKEN: '' }]) {
+      { TOSS_SECRET_KEY: 'live_gsk_fixture' }, { TOSS_CLIENT_KEY: 'live_gck_fixture' }, { VERCEL_ENV: 'preview' }, { TOSS_RELAY_TOKEN: '' }]) {
       expect(createPaymentService({ store, env: { ...env, ...override } }).configured()).toBe(false);
     }
-    const result = await createPaymentService({ store, env }).prepare(input.orderId,'owner');
+    const widget = { clientKey:'live_gck_fixture', mId:env.TOSS_EXPECTED_MID, variantKey:'NOEUL', agreementVariantKey:'AGREEMENT' };
+    const client = { widget:vi.fn(async () => widget) };
+    const service = createPaymentService({ store, env, client });
+    const result = await service.prepare(input.orderId,'owner');
+    expect(result.clientKey).toBe(widget.clientKey);
+    client.widget.mockResolvedValue({ ...widget, mId:'wrong' });
+    expect(await service.available()).toBe(false);
+    await expect(service.prepare(input.orderId,'owner')).rejects.toThrow('PAYMENTS_NOT_CONFIGURED');
+    expect(store.prepareAttempt).toHaveBeenCalledTimes(1);
     expect(result.variantKey).toBe('NOEUL');
     expect(JSON.stringify(result)).not.toContain(env.TOSS_RELAY_TOKEN);
+  });
+  it('keeps the original direct test pair usable in Preview only, without a relay', async () => {
+    const { store, env:keys } = fixture();
+    const test = { ...keys, VERCEL_ENV:'preview' };
+    const service = createPaymentService({ store, env:test });
+    expect((await service.prepare(input.orderId,'owner')).clientKey).toBe(keys.TOSS_CLIENT_KEY);
+    expect(createPaymentService({ store, env:{ ...test, TOSS_RELAY_TOKEN:env.TOSS_RELAY_TOKEN } }).configured()).toBe(false);
+    expect(createPaymentService({ store, env:{ ...test, VERCEL_ENV:'production' } }).configured()).toBe(false);
   });
   it.each([undefined, 'another'])('freezes all paths for mId=%s', async mId => {
     const { store, client } = fixture({ flagMerchantReview: vi.fn(),
@@ -217,10 +233,14 @@ describe('NOEUL merchant scope', () => {
   it('authenticates and verifies the payment before any relay mutation', async () => {
     const { createNoeulRelay } = await import('../server/payments/noeul-relay.js');
     const { client } = fixture();
-    const relay = createNoeulRelay({ ...env, TOSS_SECRET_KEY: 'live_gsk_fixture' }, client);
+    const relay = createNoeulRelay({ ...env, TOSS_CLIENT_KEY:'live_gck_fixture', TOSS_SECRET_KEY: 'live_gsk_fixture' }, client);
     const call = (params, token = env.TOSS_RELAY_TOKEN) => request(relay).post('/v1/noeul')
       .set('Authorization','Bearer ' + token).send({ ...input, orderId: 'NE123456', mid: env.TOSS_EXPECTED_MID, ...params });
     await call({op:'retrieve'}, 'bad').expect(401);
+    await call({op:'widget'}, 'bad').expect(401);
+    await call({op:'widget',mid:'other'}).expect(409);
+    const result = await call({op:'widget'}).expect(200);
+    expect(result.body).toEqual({ mId:env.TOSS_EXPECTED_MID, clientKey:'live_gck_fixture', variantKey:'NOEUL', agreementVariantKey:'AGREEMENT' });
     await call({op:'other'}).expect(400);
     expect(client.retrieve).not.toHaveBeenCalled();
     const p = { ...payment, mId: env.TOSS_EXPECTED_MID, orderId: 'NE123456', balanceAmount: 10000 };

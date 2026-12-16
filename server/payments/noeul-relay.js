@@ -8,15 +8,18 @@ const positive = n => Number.isSafeInteger(n) && n > 0;
 const validOrder = s => typeof s === 'string' && /^NE[A-Z0-9_-]{4,62}$/.test(s);
 
 export function createNoeulRelay(env, provider) {
-  const { TOSS_EXPECTED_MID: mid, TOSS_RELAY_TOKEN: token, TOSS_SECRET_KEY: secretKey } = env;
-  if (!/^[A-Za-z0-9_-]{4,64}$/.test(mid || '') || !/^[a-zA-Z0-9_-]{43,128}$/.test(token || '')
+  const { TOSS_EXPECTED_MID: mid, TOSS_CLIENT_KEY: clientKey, TOSS_RELAY_TOKEN: token, TOSS_SECRET_KEY: secretKey } = env;
+  if (!/^live_gck_\S+$/.test(clientKey || '') || !/^[A-Za-z0-9_-]{4,64}$/.test(mid || '') || !/^[a-zA-Z0-9_-]{43,128}$/.test(token || '')
       || !/^live_gsk_\S+$/.test(secretKey || '')) throw new Error('Invalid relay configuration');
-  const client = provider || createTossClient({ secretKey, timeoutMs: 22000 });
+  const client = provider || createTossClient({ secretKey, timeoutMs: 22000, redactErrors: true });
   const auth = Buffer.from('Bearer ' + token);
 
   async function execute(input) {
     const { op, paymentKey, orderId, amount, reason, operationId } = input;
     if (input.mid !== mid) reject('PAYMENT_MID_MISMATCH', 409);
+    if (op === 'widget') {
+      return { clientKey, mId: mid, variantKey: 'NOEUL', agreementVariantKey: 'AGREEMENT' };
+    }
     if (!['retrieve','confirm','cancel'].includes(op) || typeof paymentKey !== 'string'
         || !/^[a-zA-Z0-9_-]{1,200}$/.test(paymentKey)) reject();
     if (op === 'confirm' && (!validOrder(orderId) || !positive(amount))) reject();
