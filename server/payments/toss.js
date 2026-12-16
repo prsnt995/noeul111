@@ -106,17 +106,24 @@ export function createPaymentService({ env, store, client: injected }) {
     && required.every(name => typeof store?.[name] === 'function');
   const storeReady = async () => configured() && (!store.checkReady || await store.checkReady());
   const ready = async () => { if (!await storeReady()) fail('PAYMENTS_NOT_CONFIGURED'); };
-  const widgetKey = async () => {
-    if (!live) return clientKey;
-    const widget = await client.widget();
+  const liveWidgetKey = widget => {
     if (widget?.mId !== mid || widget.variantKey !== variantKey || widget.agreementVariantKey !== agreementVariantKey
       || !/^live_gck_\S+$/.test(widget.clientKey || '')) fail('PAYMENTS_NOT_CONFIGURED');
     return widget.clientKey;
   };
-  const available = async () => {
-    if (!await storeReady()) return false;
-    try { return Boolean(await widgetKey()); } catch { return false; }
+  const widgetKey = async () => live ? liveWidgetKey(await client.widget()) : clientKey;
+  const checkoutStatus = async () => {
+    if (!await storeReady()) return { enabled:false };
+    if (!live) return { enabled:true };
+    try {
+      const widget = await client.widget();
+      if (widget?.mode === 'test' && widget.scope === mid && /^test_gck_\S+$/.test(widget.clientKey || '')) {
+        return { enabled:false, relayMode:'test' };
+      }
+      return { enabled:Boolean(liveWidgetKey(widget)) };
+    } catch { return { enabled:false }; }
   };
+  const available = async () => (await checkoutStatus()).enabled;
   const guard = known => {
     if (known?.merchantReview) fail('PAYMENT_MID_MISMATCH', 409);
   };
@@ -140,6 +147,7 @@ export function createPaymentService({ env, store, client: injected }) {
   return {
     configured,
     available,
+    checkoutStatus,
     async prepare(orderId, userId) {
       await ready(); if (!id(orderId)) fail('INVALID_ORDER_ID', 400);
       const order = await store.readOrder(orderId, userId);
@@ -210,6 +218,7 @@ export function createPaymentService({ env, store, client: injected }) {
       if (!order) fail('ORDER_NOT_FOUND', 404);
       guard(order);
       if (order.amount !== amount || order.currency !== 'KRW') fail('AMOUNT_MISMATCH', 400);
+      if (live) await widgetKey();
       const claim = await store.claimConfirmation({ orderId, amount, paymentKey, userId });
       if (claim?.state === 'paid') return { orderId, status: 'paid' };
       if (claim?.state !== 'claimed') fail('PAYMENT_RECONCILIATION_REQUIRED', 409);
@@ -236,6 +245,7 @@ export function createPaymentService({ env, store, client: injected }) {
       await ready();
       if (!key(input.orderId) || !money(input.amount) || !/^[A-Za-z0-9._:-]{8,200}$/.test(input.operationId || '') || typeof input.reason !== 'string' || !input.reason.trim() || input.reason.length > 200) fail('INVALID_REFUND',400);
       if (mid) guard(await store.readAdminPayment(input.orderId));
+      if (live) await widgetKey();
       const claim = await store.claimRefund(input);
       if (claim?.state === 'completed') return claim.result;
       if (claim?.state !== 'claimed') fail('PAYMENT_RECONCILIATION_REQUIRED',409);

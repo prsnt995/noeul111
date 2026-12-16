@@ -12,11 +12,15 @@ export function tossConfig(env) {
   const agreementVariantKey = clean(env.TOSS_AGREEMENT_VARIANT_KEY) || (live ? '' : 'AGREEMENT');
   const test = /^test_gck_.+/.test(clientKey) && /^test_gsk_.+/.test(secretKey)
     && env.VERCEL_ENV !== 'production';
+  // Some deployments inherit a public client key. Only the exact NOEUL production
+  // relay may supersede it. Never use it as a fallback or accept a local secret.
+  const dedicated = env.VERCEL_ENV === 'production' && mid === 'noeul5amfn'
+    && url === 'https://rozena.co.kr/v1/noeul';
   const configured = live
-    ? !clientKey && !secretKey && env.VERCEL_ENV !== 'preview'
+    ? !secretKey && (env.VERCEL_ENV === 'production' ? dedicated : !clientKey && env.VERCEL_ENV !== 'preview')
       && variantKey === 'NOEUL' && agreementVariantKey === 'AGREEMENT'
       && /^[A-Za-z0-9_-]{4,64}$/.test(mid) && /^https:\/\/[a-z0-9.-]+\/v1\/noeul$/i.test(url)
       && /^[a-zA-Z0-9_-]{43,128}$/.test(token)
     : test;
-  return { configured, live, mid, clientKey, variantKey, agreementVariantKey, url, token };
+  return { configured, live, mid, clientKey: live ? '' : clientKey, variantKey, agreementVariantKey, url, token };
 }

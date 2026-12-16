@@ -21,8 +21,6 @@ import { normalizeHomeDoc } from '../src/utils/homeLayout.js';
 import { createPaymentService, setTossErrorSink } from '../server/payments/toss.js';
 import { runPaymentRecoveryBatch, startPaymentRecoveryWorker } from '../server/payments/recovery.js';
 import { createPaymentStore } from '../server/payments/store.js';
-import { tossConfig } from '../server/payments/config.js';
-import { signedHeaders } from '../server/payments/relay-signature.js';
 import { registerPaymentRoutes } from '../server/payments/routes.js';
 
 const env = process.env;
@@ -1467,47 +1465,6 @@ app.post('/api/v1/orders/:publicId/cancel', authenticate, cancelLimiter, async (
 // The public config endpoint remains disabled while either is missing.
 const paymentStore = createPaymentStore({ database });
 const paymentService = createPaymentService({ env, store: paymentStore });
-
-// Temporary, production-only, read-only readiness check. No customer inputs or secret values.
-app.get('/api/v1/ops/noeul-readiness', async (req, res) => {
-  res.set('Cache-Control', 'private, no-store');
-  const auth = req.get('Authorization') || '';
-  if (env.VERCEL_ENV !== 'production' || Date.now() >= 1797402082000 || !/^Bearer [0-9a-f]{64}$/.test(auth)
-    || !timingSafeEqual(createHash('sha256').update(auth.slice(7)).digest(), Buffer.from('91e792a8e981db4dd7374a5935184402d591f1f8db5a525db50a840265342efe','hex'))) {
-    return res.sendStatus(404);
-  }
-  const cfg = tossConfig(env);
-  const check = {
-    configured: paymentService.configured(),
-    clientPresent: Boolean(cfg.clientKey), secretPresent: Boolean(cfg.secretKey),
-    widget: cfg.variantKey === 'NOEUL', agreement: cfg.agreementVariantKey === 'AGREEMENT',
-    mid: cfg.mid === 'noeul5amfn', url: cfg.url === 'https://rozena.co.kr/v1/noeul',
-    tokenFormat: /^[a-f0-9]{64}$/.test(cfg.token),
-    escaped: [cfg.variantKey, cfg.agreementVariantKey, cfg.mid, cfg.url, cfg.token].some(v => v.includes('\\')),
-    database: 'unavailable', widgetResponse: 'skipped',
-  };
-  try {
-    const { data, error: err } = await database().rpc('pg_payment_health');
-    if (err) check.database = ['PGRST202','42501','42883','42P01'].includes(err.code) ? err.code : 'rpc-error';
-    else check.database = data === true ? 'ready' : 'not-ready';
-  } catch { /* no DB messages or connection details */ }
-  // Isolated connectivity test even if the storefront's configuration or DB gate failed.
-  if (check.mid && check.url && check.tokenFormat) {
-    const body = JSON.stringify({ op: 'widget', mid: cfg.mid });
-    try {
-      const reply = await fetch('https://rozena.co.kr/v1/noeul', {
-        method: 'POST', redirect: 'error', signal: globalThis.AbortSignal.timeout(4500),
-        headers: signedHeaders(cfg.token, body), body,
-      });
-      check.http = reply.status;
-      const result = await reply.json();
-      check.widgetResponse = reply.ok && result?.mode === 'test' && result.scope === cfg.mid
-        && /^test_gck_\S+$/.test(result.clientKey || '') ? 'test-ok' : 'unexpected';
-    } catch (e) { check.widgetResponse = e?.name === 'TimeoutError' ? 'timeout' : 'request-failed'; }
-  }
-  return res.json(check);
-});
-
 // 토스 결제 실패 사유를 비공개 content 행(ops:toss_errors, published=false)에 최근 30건 보관.
 // Vercel 로그 권한이 없어도 운영 DB에서 원인을 확인할 수 있게 하기 위함. 공개 API로는 노출되지 않음.
 setTossErrorSink(async (entry) => {
