@@ -8,12 +8,14 @@ export function registerPaymentRoutes(app, { service, authenticate, staff, stepU
     catch (err) { res.status(err instanceof PaymentError ? err.status : 503).json({ success: false, code: err instanceof PaymentError ? err.code : 'PAYMENTS_UNAVAILABLE' }); }
   };
   app.get('/api/v1/payments/toss/config', async (_req, res) => {
-    let data = { enabled:false };
+    // Expose only coarse availability outcomes. No provider messages, keys or merchant details.
+    let data = { enabled:false, code:'PAYMENTS_UNAVAILABLE' };
     try {
       const status = await service.checkoutStatus();
-      if (status.relayMode === 'test') data.relayMode = 'test';
-      else data.enabled = status.enabled === true;
-    } catch { /* DB schema/network not ready */ }
+      if (status.relayMode === 'test') data = { enabled:false, relayMode:'test' };
+      else if (status.enabled === true) data = { enabled:true };
+      else if (['PAYMENTS_NOT_CONFIGURED','PAYMENT_WIDGET_UNAVAILABLE'].includes(status.code)) data.code = status.code;
+    } catch { /* remain unavailable */ }
     res.set('Cache-Control', 'no-store').json({ success: true, data });
   });
   app.post('/api/v1/payments/toss/prepare', authenticate, limiter, run(req => service.prepare(req.body?.orderId, req.locals.session.user_id)));

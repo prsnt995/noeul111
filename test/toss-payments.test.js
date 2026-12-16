@@ -229,6 +229,30 @@ describe('NOEUL merchant scope', () => {
     }
     expect(store.prepareAttempt).toHaveBeenCalledTimes(1);
   });
+  it('checks the production checkout route without exposing keys or enabling test orders', async () => {
+    const prod = { ...env, VERCEL_ENV:'production', TOSS_CLIENT_KEY:'test_gck_old',
+      TOSS_RELAY_URL:'https://rozena.co.kr/v1/noeul', TOSS_RELAY_TOKEN:'a'.repeat(64), TOSS_EXPECTED_MID:'noeul5amfn' };
+    const { store } = fixture({ checkReady:vi.fn(async () => true), flagMerchantReview:vi.fn() });
+    const widget = vi.fn(async () => ({ mode:'test', scope:prod.TOSS_EXPECTED_MID, clientKey:'test_gck_mock' }));
+    const status = async overrides => {
+      const app = express();
+      const service = createPaymentService({ env:{ ...prod, ...overrides }, store, client:{ widget } });
+      const pass = (_req,_res,next) => next();
+      registerPaymentRoutes(app, { service, authenticate:pass, staff:()=>pass, stepUp:pass, limiter:pass });
+      const r = await request(app).get('/api/v1/payments/toss/config').expect(200);
+      expect(r.headers['cache-control']).toBe('no-store');
+      return r.body.data;
+    };
+    expect(await status({ TOSS_RELAY_TOKEN:'' })).toEqual({ enabled:false, code:'PAYMENTS_NOT_CONFIGURED' });
+    store.checkReady.mockResolvedValueOnce(false);
+    expect(await status()).toEqual({ enabled:false, code:'PAYMENTS_UNAVAILABLE' });
+    expect(widget).not.toHaveBeenCalled();
+    expect(await status()).toEqual({ enabled:false, relayMode:'test' });
+    widget.mockRejectedValueOnce(new Error('internal'));
+    expect(await status()).toEqual({ enabled:false, code:'PAYMENT_WIDGET_UNAVAILABLE' });
+    widget.mockResolvedValueOnce({ clientKey:'live_gck_fixture', mId:'noeul5amfn', variantKey:'NOEUL', agreementVariantKey:'AGREEMENT' });
+    expect(await status()).toEqual({ enabled:true });
+  });
   it('keeps the original direct test pair usable in Preview only, without a relay', async () => {
     const { store, env:keys } = fixture();
     const test = { ...keys, VERCEL_ENV:'preview' };

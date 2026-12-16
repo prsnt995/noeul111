@@ -113,7 +113,8 @@ export function createPaymentService({ env, store, client: injected }) {
   };
   const widgetKey = async () => live ? liveWidgetKey(await client.widget()) : clientKey;
   const checkoutStatus = async () => {
-    if (!await storeReady()) return { enabled:false };
+    if (!configured()) return { enabled:false, code:'PAYMENTS_NOT_CONFIGURED' };
+    if (store.checkReady && !await store.checkReady()) return { enabled:false, code:'PAYMENTS_UNAVAILABLE' };
     if (!live) return { enabled:true };
     try {
       const widget = await client.widget();
@@ -121,7 +122,7 @@ export function createPaymentService({ env, store, client: injected }) {
         return { enabled:false, relayMode:'test' };
       }
       return { enabled:Boolean(liveWidgetKey(widget)) };
-    } catch { return { enabled:false }; }
+    } catch { return { enabled:false, code:'PAYMENT_WIDGET_UNAVAILABLE' }; }
   };
   const available = async () => (await checkoutStatus()).enabled;
   const guard = known => {
