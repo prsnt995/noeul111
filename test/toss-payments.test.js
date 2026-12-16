@@ -294,7 +294,7 @@ describe('NOEUL merchant scope', () => {
     };
     client.retrieve.mockRejectedValue({providerStatus:404,providerCode:'NOT_FOUND_PAYMENT'});
     const {body:widget} = await post('widget').expect(200);
-    expect(widget.mode).toBe('test');
+    expect(widget).toMatchObject({ mode:'test', scope:env.TOSS_EXPECTED_MID, variantKey:'NOEUL', agreementVariantKey:'AGREEMENT' });
     await post('widget').expect(200);
     for (const op of ['confirm','retrieve','cancel']) await post(op).expect(409);
     expect(client.retrieve).toHaveBeenCalledTimes(1);

@@ -41,7 +41,7 @@ export function createNoeulRelay(env, provider, claim) {
         probe = { expires: Date.now() + 60000, ok: checkTestConnection() };
       }
       await probe.ok;
-      return { mode, clientKey, scope: mid, variantKey: 'DEFAULT', agreementVariantKey: 'AGREEMENT' };
+      return { mode, clientKey, scope: mid, variantKey: 'NOEUL', agreementVariantKey: 'AGREEMENT' };
     }
     if (op === 'widget') {
       return { clientKey, mId: mid, variantKey: 'NOEUL', agreementVariantKey: 'AGREEMENT' };
