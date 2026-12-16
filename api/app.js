@@ -21,7 +21,7 @@ import { normalizeHomeDoc } from '../src/utils/homeLayout.js';
 import { createPaymentService, setTossErrorSink } from '../server/payments/toss.js';
 import { runPaymentRecoveryBatch, startPaymentRecoveryWorker } from '../server/payments/recovery.js';
 import { createPaymentStore } from '../server/payments/store.js';
-import { tossConfig } from '../server/payments/config.js';
+import { directSecretKind, tossConfig } from '../server/payments/config.js';
 import { registerPaymentRoutes } from '../server/payments/routes.js';
 
 const env = process.env;
@@ -1466,7 +1466,7 @@ app.post('/api/v1/orders/:publicId/cancel', authenticate, cancelLimiter, async (
 // The public config endpoint remains disabled while either is missing.
 const paymentStore = createPaymentStore({ database });
 // Keep legacy direct-payment configuration out of the production service.
-// Pass the secret only as a conflict check. A non-empty value disables the relay.
+// Ignore stale sandbox credentials. A live or unrecognized secret is a conflict.
 const paymentEnv = env.VERCEL_ENV === 'production' ? {
   VERCEL_ENV: 'production',
   TOSS_RELAY_URL: env.TOSS_RELAY_URL,
@@ -1474,7 +1474,7 @@ const paymentEnv = env.VERCEL_ENV === 'production' ? {
   TOSS_EXPECTED_MID: env.TOSS_EXPECTED_MID,
   TOSS_WIDGET_VARIANT_KEY: env.TOSS_WIDGET_VARIANT_KEY,
   TOSS_AGREEMENT_VARIANT_KEY: env.TOSS_AGREEMENT_VARIANT_KEY,
-  TOSS_SECRET_KEY: env.TOSS_SECRET_KEY ? 'conflict' : '',
+  TOSS_SECRET_KEY: directSecretKind(env) === 'conflict' ? 'conflict' : '',
 } : env;
 const paymentService = createPaymentService({ env: paymentEnv, store: paymentStore });
 app.get('/api/v1/ops/checkout-stages', async (req,res) => {
@@ -1485,8 +1485,7 @@ app.get('/api/v1/ops/checkout-stages', async (req,res) => {
   const cfg = tossConfig(paymentEnv);
   const requirements = {
     production: paymentEnv.VERCEL_ENV === 'production',
-    secretAbsent: !cfg.secretKey,
-    secretCleanAbsent: !tossConfig(env).secretKey,
+    secretSafe: directSecretKind(env) !== 'conflict',
     clientIgnored: !cfg.clientKey,
     widget: cfg.variantKey === 'NOEUL',
     agreement: cfg.agreementVariantKey === 'AGREEMENT',
@@ -1499,7 +1498,7 @@ app.get('/api/v1/ops/checkout-stages', async (req,res) => {
     db: await paymentStore.checkReady(),
   };
   const state = await paymentService.checkoutStatus();
-  return res.json({ revision:env.VERCEL_GIT_COMMIT_SHA?.slice(0,7), failed:Object.keys(requirements).filter(k=>!requirements[k]), testOK:state.relayMode==='test', code:state.code });
+  return res.json({ direct:directSecretKind(env), revision:env.VERCEL_GIT_COMMIT_SHA?.slice(0,7), failed:Object.keys(requirements).filter(k=>!requirements[k]), testOK:state.relayMode==='test', code:state.code });
 });
 
 // 토스 결제 실패 사유를 비공개 content 행(ops:toss_errors, published=false)에 최근 30건 보관.

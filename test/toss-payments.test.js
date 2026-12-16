@@ -222,7 +222,7 @@ describe('NOEUL merchant scope', () => {
     client.widget.mockResolvedValue({ mode:'test', scope:prod.TOSS_EXPECTED_MID, clientKey:'test_gck_mock' });
     expect(await service.available()).toBe(false);
     await expect(service.prepare(input.orderId,'owner')).rejects.toThrow('PAYMENTS_NOT_CONFIGURED');
-    for (const override of [{ TOSS_SECRET_KEY:'test_gsk_old' }, { TOSS_EXPECTED_MID:'another' },
+    for (const override of [{ TOSS_SECRET_KEY:'live_gsk_old' }, { TOSS_SECRET_KEY:'unknown' }, { TOSS_EXPECTED_MID:'another' },
       { TOSS_WIDGET_VARIANT_KEY:'DEFAULT' }, { TOSS_AGREEMENT_VARIANT_KEY:'' }, { TOSS_RELAY_TOKEN:'' },
       { TOSS_RELAY_URL:'https://example.invalid/v1/noeul' }, { VERCEL_ENV:'preview' }]) {
       expect(createPaymentService({ env:{ ...prod, ...override }, store, client }).configured()).toBe(false);
@@ -248,6 +248,8 @@ describe('NOEUL merchant scope', () => {
     expect(await status()).toEqual({ enabled:false, code:'PAYMENTS_UNAVAILABLE' });
     expect(widget).not.toHaveBeenCalled();
     expect(await status()).toEqual({ enabled:false, relayMode:'test' });
+    expect(await status({ TOSS_SECRET_KEY:'test_gsk_old' })).toEqual({ enabled:false, relayMode:'test' });
+    expect(await status({ TOSS_SECRET_KEY:'test_gsk_old', TOSS_RELAY_TOKEN:'' })).toEqual({ enabled:false, code:'PAYMENTS_NOT_CONFIGURED' });
     widget.mockRejectedValueOnce(new Error('internal'));
     expect(await status()).toEqual({ enabled:false, code:'PAYMENT_WIDGET_UNAVAILABLE' });
     widget.mockResolvedValueOnce({ clientKey:'live_gck_fixture', mId:'noeul5amfn', variantKey:'NOEUL', agreementVariantKey:'AGREEMENT' });
