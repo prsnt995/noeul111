@@ -1,3 +1,4 @@
+import { signedHeaders } from '../server/payments/relay-signature.js';
 import { describe, it, expect, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
@@ -233,9 +234,21 @@ describe('NOEUL merchant scope', () => {
   it('authenticates and verifies the payment before any relay mutation', async () => {
     const { createNoeulRelay } = await import('../server/payments/noeul-relay.js');
     const { client } = fixture();
-    const relay = createNoeulRelay({ ...env, TOSS_CLIENT_KEY:'live_gck_fixture', TOSS_SECRET_KEY: 'live_gsk_fixture' }, client);
-    const call = (params, token = env.TOSS_RELAY_TOKEN) => request(relay).post('/v1/noeul')
-      .set('Authorization','Bearer ' + token).send({ ...input, orderId: 'NE123456', mid: env.TOSS_EXPECTED_MID, ...params });
+    const used = new Set();
+    const claim = nonce => !used.has(nonce) && Boolean(used.add(nonce));
+    const relay = createNoeulRelay({ ...env, TOSS_CLIENT_KEY:'live_gck_fixture', TOSS_SECRET_KEY: 'live_gsk_fixture' }, client, claim);
+    const post = (body, headers) => request(relay).post('/v1/noeul').set(headers).send(body);
+    const call = (params, token = env.TOSS_RELAY_TOKEN) => {
+      const body = JSON.stringify({ ...input, orderId: 'NE123456', mid: env.TOSS_EXPECTED_MID, ...params });
+      return post(body, signedHeaders(token, body));
+    };
+    const body = JSON.stringify({ op:'widget', mid:env.TOSS_EXPECTED_MID });
+    const headers = signedHeaders(env.TOSS_RELAY_TOKEN, body);
+    await post(body, headers).expect(200);
+    await post(body, headers).expect(401);
+    await post(body, signedHeaders(env.TOSS_RELAY_TOKEN, body, Date.now()-65000)).expect(401);
+    await post(body+' ', signedHeaders(env.TOSS_RELAY_TOKEN, body)).expect(401);
+    await post(body, signedHeaders(env.TOSS_RELAY_TOKEN, body)).set('origin','https://www.noeul.me').expect(401);
     await call({op:'retrieve'}, 'bad').expect(401);
     await call({op:'widget'}, 'bad').expect(401);
     await call({op:'widget',mid:'other'}).expect(409);
@@ -250,9 +263,13 @@ describe('NOEUL merchant scope', () => {
     expect(client.confirm).not.toHaveBeenCalled();
     expect(client.cancel).not.toHaveBeenCalled();
     client.retrieve.mockResolvedValue({ ...p, status:'IN_PROGRESS' });
-    client.confirm.mockResolvedValue({ ...p, card:{ number:'redacted' } });
+    client.confirm.mockResolvedValue({ ...p, card:{ number:'redacted', issuerCode:'mock' },
+      secret:'redacted', approvedAt:'2026-12-16T00:00:00+09:00', receipt:{ url:'https://example.invalid/receipt' } });
     const response = await call({op:'confirm'}).expect(200);
-    expect(response.body.card).toBeUndefined();
+    expect(response.body.card).toEqual({ issuerCode:'mock' });
+    expect(response.body.secret).toBeUndefined();
+    expect(response.body.receipt.url).toBe('https://example.invalid/receipt');
+    expect(response.body.approvedAt).toBeTruthy();
     client.retrieve.mockResolvedValue(p);
     await call({op:'confirm'}).expect(200);
     expect(client.confirm).toHaveBeenCalledTimes(1);

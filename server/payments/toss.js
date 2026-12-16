@@ -1,3 +1,4 @@
+import { signedHeaders } from './relay-signature.js';
 import { tossConfig } from './config.js';
 import { createHash } from 'node:crypto';
 
@@ -42,7 +43,12 @@ export function createTossClient({ secretKey, fetchImpl = fetch, timeoutMs = 550
       if (!response.ok) {
         // 토스가 돌려준 실제 오류 코드를 남겨야 운영에서 원인을 볼 수 있다.
         await reportTossError({ op, orderId, httpStatus: response.status, code: result?.code || null, message: redactErrors ? undefined : String(result?.message || '').slice(0, 300) });
-        throw reportedFailure();
+        const failure = reportedFailure();
+        if (redactErrors) {
+          failure.providerCode = /^[A-Z0-9_]{1,100}$/.test(result?.code || '') ? result.code : 'TOSS_ERROR';
+          failure.providerStatus = response.status;
+        }
+        throw failure;
       }
       return result;
     } catch (err) {
@@ -64,16 +70,17 @@ export function createTossClient({ secretKey, fetchImpl = fetch, timeoutMs = 550
 function relayClient({ url, token, mid }) {
   async function send(op, input) {
     try {
+      const body = JSON.stringify({ op, mid, ...input });
       const response = await fetch(url, {
         method: 'POST', redirect: 'error', signal: globalThis.AbortSignal.timeout(op === 'widget' ? 4500 : 55000),
-        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-        body: JSON.stringify({ op, mid, ...input }),
+        headers: signedHeaders(token, body), body,
       });
       const result = await response.json();
       if (response.ok) return result;
+      await reportTossError({ op, orderId: input.orderId, httpStatus: result?.providerStatus || response.status,
+        code: result?.providerCode || result?.code, requestId: result?.requestId });
       if (result?.code === 'PAYMENT_MID_MISMATCH') fail(result.code, 409);
       if ([401,403].includes(response.status)) fail('PAYMENTS_NOT_CONFIGURED');
-      await reportTossError({ op, orderId: input.orderId, httpStatus: response.status, code: result?.code });
       throw reportedFailure();
     } catch (err) {
       if (err instanceof PaymentError) throw err;
