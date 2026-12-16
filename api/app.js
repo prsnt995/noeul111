@@ -21,7 +21,7 @@ import { normalizeHomeDoc } from '../src/utils/homeLayout.js';
 import { createPaymentService, setTossErrorSink } from '../server/payments/toss.js';
 import { runPaymentRecoveryBatch, startPaymentRecoveryWorker } from '../server/payments/recovery.js';
 import { createPaymentStore } from '../server/payments/store.js';
-import { directSecretKind, tossConfig } from '../server/payments/config.js';
+import { directSecretKind } from '../server/payments/config.js';
 import { registerPaymentRoutes } from '../server/payments/routes.js';
 
 const env = process.env;
@@ -1477,30 +1477,6 @@ const paymentEnv = env.VERCEL_ENV === 'production' ? {
   TOSS_SECRET_KEY: directSecretKind(env) === 'conflict' ? 'conflict' : '',
 } : env;
 const paymentService = createPaymentService({ env: paymentEnv, store: paymentStore });
-app.get('/api/v1/ops/checkout-stages', async (req,res) => {
-  res.set('Cache-Control','private, no-store');
-  const header = req.get('Authorization') || '';
-  if (env.VERCEL_ENV !== 'production' || Date.now() >= 1797402291000 || !/^Bearer [0-9a-f]{64}$/.test(header) ||
-    !timingSafeEqual(createHash('sha256').update(header.slice(7)).digest(),Buffer.from('91e792a8e981db4dd7374a5935184402d591f1f8db5a525db50a840265342efe','hex'))) return res.sendStatus(404);
-  const cfg = tossConfig(paymentEnv);
-  const requirements = {
-    production: paymentEnv.VERCEL_ENV === 'production',
-    secretSafe: directSecretKind(env) !== 'conflict',
-    clientIgnored: !cfg.clientKey,
-    widget: cfg.variantKey === 'NOEUL',
-    agreement: cfg.agreementVariantKey === 'AGREEMENT',
-    mid: cfg.mid === 'noeul5amfn',
-    url: cfg.url === 'https://rozena.co.kr/v1/noeul',
-    tokenFormat: /^[a-f0-9]{64}$/.test(cfg.token),
-    validated: cfg.configured,
-    storeMethods: ['flagMerchantReview','readOrder','claimConfirmation','completeConfirmation','claimRefund','completeRefund','readPayment','reconcile','prepareAttempt','readAdminPayment','claimRecoveryBatch','deferRecovery'].every(name=>typeof paymentStore[name]==='function'),
-    service: paymentService.configured(),
-    db: await paymentStore.checkReady(),
-  };
-  const state = await paymentService.checkoutStatus();
-  return res.json({ direct:directSecretKind(env), revision:env.VERCEL_GIT_COMMIT_SHA?.slice(0,7), failed:Object.keys(requirements).filter(k=>!requirements[k]), testOK:state.relayMode==='test', code:state.code });
-});
-
 // 토스 결제 실패 사유를 비공개 content 행(ops:toss_errors, published=false)에 최근 30건 보관.
 // Vercel 로그 권한이 없어도 운영 DB에서 원인을 확인할 수 있게 하기 위함. 공개 API로는 노출되지 않음.
 setTossErrorSink(async (entry) => {
