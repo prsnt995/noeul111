@@ -21,8 +21,6 @@ import { normalizeHomeDoc } from '../src/utils/homeLayout.js';
 import { createPaymentService, setTossErrorSink } from '../server/payments/toss.js';
 import { runPaymentRecoveryBatch, startPaymentRecoveryWorker } from '../server/payments/recovery.js';
 import { createPaymentStore } from '../server/payments/store.js';
-import { tossConfig } from '../server/payments/config.js';
-import { signedHeaders } from '../server/payments/relay-signature.js';
 import { registerPaymentRoutes } from '../server/payments/routes.js';
 
 const env = process.env;
@@ -1466,60 +1464,18 @@ app.post('/api/v1/orders/:publicId/cancel', authenticate, cancelLimiter, async (
 // Key pair and installed transactional DB functions are both required.
 // The public config endpoint remains disabled while either is missing.
 const paymentStore = createPaymentStore({ database });
-const paymentService = createPaymentService({ env, store: paymentStore });
-
-// Temporary, production-only, read-only readiness check. No customer inputs or secret values.
-app.get('/api/v1/ops/noeul-readiness', async (req, res) => {
-  res.set('Cache-Control', 'private, no-store');
-  const auth = req.get('Authorization') || '';
-  if (env.VERCEL_ENV !== 'production' || Date.now() >= 1797401961000 || !/^Bearer [0-9a-f]{64}$/.test(auth)
-    || !timingSafeEqual(createHash('sha256').update(auth.slice(7)).digest(), Buffer.from('91e792a8e981db4dd7374a5935184402d591f1f8db5a525db50a840265342efe','hex'))) {
-    return res.sendStatus(404);
-  }
-  const cfg = tossConfig(env);
-  const state = await paymentService.checkoutStatus();
-  const check = {
-    envOK: cfg.configured,
-    freshService: createPaymentService({ env, store: paymentStore }).configured(),
-    storeReady: await paymentStore.checkReady(),
-    testReply: state.relayMode === 'test', enabled: state.enabled,
-    webhook: Boolean(env.TOSS_WEBHOOK_SECRET), cron: Boolean(env.PAYMENTS_CRON_SECRET || env.CRON_SECRET),
-    configured: paymentService.configured(),
-    clientPresent: Boolean(env.TOSS_CLIENT_KEY), secretPresent: Boolean(cfg.secretKey),
-    widget: cfg.variantKey === 'NOEUL', agreement: cfg.agreementVariantKey === 'AGREEMENT',
-    mid: cfg.mid === 'noeul5amfn', url: cfg.url === 'https://rozena.co.kr/v1/noeul',
-    tokenFormat: /^[a-f0-9]{64}$/.test(cfg.token),
-    escaped: [cfg.variantKey, cfg.agreementVariantKey, cfg.mid, cfg.url, cfg.token].some(v => v.includes('\\')),
-    database: 'unavailable', widgetResponse: 'skipped',
-  };
-  try {
-    const { data, error: err } = await database().rpc('pg_payment_health');
-    if (err) check.database = ['PGRST202','42501','42883','42P01'].includes(err.code) ? err.code : 'rpc-error';
-    else check.database = data === true ? 'ready' : 'not-ready';
-  } catch { /* no DB messages or connection details */ }
-  // Isolated connectivity test even if the storefront's configuration or DB gate failed.
-  if (check.mid && check.url && check.tokenFormat) {
-    const body = JSON.stringify({ op: 'widget', mid: cfg.mid });
-    try {
-      const reply = await fetch('https://rozena.co.kr/v1/noeul', {
-        method: 'POST', redirect: 'error', signal: globalThis.AbortSignal.timeout(4500),
-        headers: signedHeaders(cfg.token, body), body,
-      });
-      check.http = reply.status;
-      const result = await reply.json();
-      check.widgetResponse = reply.ok && result?.mode === 'test' && result.scope === cfg.mid
-        && /^test_gck_\S+$/.test(result.clientKey || '') ? 'test-ok' : 'unexpected';
-      if (check.widgetResponse === 'test-ok' && req.headers.cookie) {
-        const customer = await session(req, res, false);
-        if (customer?.role === 'customer' && createHash('sha256').update(customer.profiles.email.toLowerCase()).digest('hex') === 'd74642ba2cf49fd5da336090e68a4c1bf6bf05f45b78ec2f250d8bc3617b14f4') {
-          check.preview = { clientKey: result.clientKey, variantKey: 'DEFAULT', agreementVariantKey:'AGREEMENT' };
-        }
-      }
-    } catch (e) { check.widgetResponse = e?.name === 'TimeoutError' ? 'timeout' : 'request-failed'; }
-  }
-  return res.json(check);
-});
-
+// Keep legacy direct-payment configuration out of the production service.
+// Pass the secret only as a conflict check. A non-empty value disables the relay.
+const paymentEnv = env.VERCEL_ENV === 'production' ? {
+  VERCEL_ENV: 'production',
+  TOSS_RELAY_URL: env.TOSS_RELAY_URL,
+  TOSS_RELAY_TOKEN: env.TOSS_RELAY_TOKEN,
+  TOSS_EXPECTED_MID: env.TOSS_EXPECTED_MID,
+  TOSS_WIDGET_VARIANT_KEY: env.TOSS_WIDGET_VARIANT_KEY,
+  TOSS_AGREEMENT_VARIANT_KEY: env.TOSS_AGREEMENT_VARIANT_KEY,
+  TOSS_SECRET_KEY: env.TOSS_SECRET_KEY ? 'conflict' : '',
+} : env;
+const paymentService = createPaymentService({ env: paymentEnv, store: paymentStore });
 // 토스 결제 실패 사유를 비공개 content 행(ops:toss_errors, published=false)에 최근 30건 보관.
 // Vercel 로그 권한이 없어도 운영 DB에서 원인을 확인할 수 있게 하기 위함. 공개 API로는 노출되지 않음.
 setTossErrorSink(async (entry) => {

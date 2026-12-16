@@ -8,9 +8,13 @@ export function registerPaymentRoutes(app, { service, authenticate, staff, stepU
     catch (err) { res.status(err instanceof PaymentError ? err.status : 503).json({ success: false, code: err instanceof PaymentError ? err.code : 'PAYMENTS_UNAVAILABLE' }); }
   };
   app.get('/api/v1/payments/toss/config', async (_req, res) => {
-    let enabled = false;
-    try { enabled = (await service.checkoutStatus()).enabled === true; } catch { /* DB schema/network not ready */ }
-    res.set('Cache-Control', 'no-store').json({ success: true, data: { enabled } });
+    let data = { enabled:false };
+    try {
+      const status = await service.checkoutStatus();
+      if (status.relayMode === 'test') data.relayMode = 'test';
+      else data.enabled = status.enabled === true;
+    } catch { /* DB schema/network not ready */ }
+    res.set('Cache-Control', 'no-store').json({ success: true, data });
   });
   app.post('/api/v1/payments/toss/prepare', authenticate, limiter, run(req => service.prepare(req.body?.orderId, req.locals.session.user_id)));
   app.post('/api/v1/payments/toss/recover', authenticate, limiter, run(req => service.recover(req.body?.orderId, req.locals.session.user_id)));
