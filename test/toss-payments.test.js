@@ -220,6 +220,7 @@ describe('NOEUL merchant scope', () => {
     const { store, client } = fixture({ flagMerchantReview: vi.fn(),
       readAdminPayment: vi.fn(async () => ({ ...input, recoveryRequired: true })) });
     const service = createPaymentService({ env, store, client });
+    client.widget = async () => ({ mId:env.TOSS_EXPECTED_MID, clientKey:'live_gck_fixture', variantKey:'NOEUL', agreementVariantKey:'AGREEMENT' });
     client.confirm.mockResolvedValue({ ...payment, mId });
     client.retrieve.mockResolvedValue({ ...payment, mId });
     await expect(service.confirm(input, 'owner')).rejects.toThrow('PAYMENT_MID_MISMATCH');
@@ -230,6 +231,36 @@ describe('NOEUL merchant scope', () => {
     expect(client.cancel).not.toHaveBeenCalled();
     expect(store.reconcile).not.toHaveBeenCalled();
     expect(store.completeConfirmation).not.toHaveBeenCalled();
+  });
+  it('checks sandbox credentials without accessing an existing transaction or taking payment', async () => {
+    const { createNoeulRelay } = await import('../server/payments/noeul-relay.js');
+    const testEnv = { ...env, NOEUL_RELAY_MODE:'test', TOSS_CLIENT_KEY:'test_gck_fixture', TOSS_SECRET_KEY:'test_gsk_fixture' };
+    const { client, store } = fixture({ flagMerchantReview:vi.fn() });
+    const create = overrides => createNoeulRelay({ ...testEnv, ...overrides }, client, () => true);
+    expect(() => create({ NOEUL_RELAY_MODE:'live' })).toThrow();
+    expect(() => create({ NOEUL_RELAY_MODE:'typo' })).toThrow();
+    expect(() => create({ TOSS_SECRET_KEY:'live_gsk_fixture' })).toThrow();
+    const relay = create({});
+    const post = op => {
+      const body = JSON.stringify({ op,mid:env.TOSS_EXPECTED_MID,...input });
+      return request(relay).post('/v1/noeul').set(signedHeaders(env.TOSS_RELAY_TOKEN,body)).send(body);
+    };
+    client.retrieve.mockRejectedValue({providerStatus:404,providerCode:'NOT_FOUND_PAYMENT'});
+    const {body:widget} = await post('widget').expect(200);
+    expect(widget.mode).toBe('test');
+    await post('widget').expect(200);
+    for (const op of ['confirm','retrieve','cancel']) await post(op).expect(409);
+    expect(client.retrieve).toHaveBeenCalledTimes(1);
+    expect(client.retrieve).toHaveBeenCalledWith(expect.stringMatching(/^NEQA_[0-9a-f]{32}$/));
+    client.widget = async () => widget;
+    const service = createPaymentService({env,store,client});
+    expect(await service.checkoutStatus()).toEqual({enabled:false,relayMode:'test'});
+    await expect(service.prepare(input.orderId,'owner')).rejects.toThrow('PAYMENTS_NOT_CONFIGURED');
+    await expect(service.confirm(input,'owner')).rejects.toThrow('PAYMENTS_NOT_CONFIGURED');
+    await expect(service.refund({...input,amount:3000,operationId:'refund-001',reason:'반품'})).rejects.toThrow('PAYMENTS_NOT_CONFIGURED');
+    for (const fn of [store.prepareAttempt,store.claimConfirmation,store.claimRefund,client.confirm,client.cancel]) {
+      expect(fn).not.toHaveBeenCalled();
+    }
   });
   it('authenticates and verifies the payment before any relay mutation', async () => {
     const { createNoeulRelay } = await import('../server/payments/noeul-relay.js');

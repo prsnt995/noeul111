@@ -10,14 +10,39 @@ const validOrder = s => typeof s === 'string' && /^NE[A-Z0-9_-]{4,62}$/.test(s);
 
 export function createNoeulRelay(env, provider, claim) {
   const { TOSS_EXPECTED_MID: mid, TOSS_CLIENT_KEY: clientKey, TOSS_RELAY_TOKEN: token, TOSS_SECRET_KEY: secretKey } = env;
-  if (!/^live_gck_\S+$/.test(clientKey || '') || !/^[A-Za-z0-9_-]{4,64}$/.test(mid || '') || !/^[a-zA-Z0-9_-]{43,128}$/.test(token || '')
-      || !/^live_gsk_\S+$/.test(secretKey || '')) throw new Error('Invalid relay configuration');
+  const mode = env.NOEUL_RELAY_MODE ?? 'live';
+  const matchingPair = mode === 'test'
+    ? /^test_gck_\S+$/.test(clientKey || '') && /^test_gsk_\S+$/.test(secretKey || '')
+    : mode === 'live' && /^live_gck_\S+$/.test(clientKey || '') && /^live_gsk_\S+$/.test(secretKey || '');
+  if (!matchingPair || !/^[A-Za-z0-9_-]{4,64}$/.test(mid || '') || !/^[a-zA-Z0-9_-]{43,128}$/.test(token || '')) {
+    throw new Error('Invalid relay configuration');
+  }
   const client = provider || createTossClient({ secretKey, timeoutMs: 22000, redactErrors: true });
   if (typeof claim !== 'function') throw new Error('Replay protection required');
+
+  // A sandbox result must never be able to settle a production order.
+  // Only query a random nonexistent reference, never a caller-supplied payment.
+  let probe;
+  async function checkTestConnection() {
+    try { await client.retrieve('NEQA_' + randomUUID().replaceAll('-', '')); }
+    catch (error) {
+      if (error?.providerStatus === 404 && error?.providerCode === 'NOT_FOUND_PAYMENT') return true;
+      throw error;
+    }
+    reject('UNEXPECTED_TEST_RESULT', 502);
+  }
 
   async function execute(input) {
     const { op, paymentKey, orderId, amount, reason, operationId } = input;
     if (input.mid !== mid) reject('PAYMENT_MID_MISMATCH', 409);
+    if (mode === 'test') {
+      if (op !== 'widget') reject('TEST_MODE_NO_ORDERS', 409);
+      if (!probe || probe.expires < Date.now()) {
+        probe = { expires: Date.now() + 60000, ok: checkTestConnection() };
+      }
+      await probe.ok;
+      return { mode, clientKey, scope: mid, variantKey: 'DEFAULT', agreementVariantKey: 'AGREEMENT' };
+    }
     if (op === 'widget') {
       return { clientKey, mId: mid, variantKey: 'NOEUL', agreementVariantKey: 'AGREEMENT' };
     }
