@@ -8,7 +8,7 @@ name: NOEUL CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, codex/noeul-toss-isolation-20261216]
   pull_request:
     branches: [main]
 

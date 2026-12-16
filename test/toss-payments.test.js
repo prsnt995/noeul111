@@ -182,3 +182,73 @@ describe('Toss module (mock provider; no actual payments)', () => {
     expect(JSON.parse(options.body)).toEqual({ cancelReason:'반품', cancelAmount:3000 });
   });
 });
+
+describe('NOEUL merchant scope', () => {
+  const env = {
+    TOSS_CLIENT_KEY: 'live_gck_fixture', TOSS_WIDGET_VARIANT_KEY: 'NOEUL',
+    TOSS_AGREEMENT_VARIANT_KEY: 'AGREEMENT', TOSS_EXPECTED_MID: 'mockNoeul',
+    TOSS_RELAY_URL: 'https://example.invalid/v1/noeul', TOSS_RELAY_TOKEN: 'a'.repeat(43),
+  };
+  it('requires dedicated configuration and never exposes relay credentials', async () => {
+    const { store } = fixture({ flagMerchantReview: vi.fn() });
+    for (const override of [{ TOSS_WIDGET_VARIANT_KEY: 'DEFAULT' }, { TOSS_EXPECTED_MID: '' },
+      { TOSS_SECRET_KEY: 'live_gsk_fixture' }, { VERCEL_ENV: 'preview' }, { TOSS_RELAY_TOKEN: '' }]) {
+      expect(createPaymentService({ store, env: { ...env, ...override } }).configured()).toBe(false);
+    }
+    const result = await createPaymentService({ store, env }).prepare(input.orderId,'owner');
+    expect(result.variantKey).toBe('NOEUL');
+    expect(JSON.stringify(result)).not.toContain(env.TOSS_RELAY_TOKEN);
+  });
+  it.each([undefined, 'another'])('freezes all paths for mId=%s', async mId => {
+    const { store, client } = fixture({ flagMerchantReview: vi.fn(),
+      readAdminPayment: vi.fn(async () => ({ ...input, recoveryRequired: true })) });
+    const service = createPaymentService({ env, store, client });
+    client.confirm.mockResolvedValue({ ...payment, mId });
+    client.retrieve.mockResolvedValue({ ...payment, mId });
+    await expect(service.confirm(input, 'owner')).rejects.toThrow('PAYMENT_MID_MISMATCH');
+    await expect(service.recover(input.orderId,null,true)).rejects.toThrow('PAYMENT_MID_MISMATCH');
+    await expect(service.webhook({ eventType:'PAYMENT_STATUS_CHANGED',data:input })).rejects.toThrow('PAYMENT_MID_MISMATCH');
+    await expect(service.refund({ ...input, amount:3000, operationId:'test-001', reason:'반품' })).rejects.toThrow('PAYMENT_MID_MISMATCH');
+    expect(store.flagMerchantReview).toHaveBeenCalledTimes(4);
+    expect(client.cancel).not.toHaveBeenCalled();
+    expect(store.reconcile).not.toHaveBeenCalled();
+    expect(store.completeConfirmation).not.toHaveBeenCalled();
+  });
+  it('authenticates and verifies the payment before any relay mutation', async () => {
+    const { createNoeulRelay } = await import('../server/payments/noeul-relay.js');
+    const { client } = fixture();
+    const relay = createNoeulRelay({ ...env, TOSS_SECRET_KEY: 'live_gsk_fixture' }, client);
+    const call = (params, token = env.TOSS_RELAY_TOKEN) => request(relay).post('/v1/noeul')
+      .set('Authorization','Bearer ' + token).send({ ...input, orderId: 'NE123456', mid: env.TOSS_EXPECTED_MID, ...params });
+    await call({op:'retrieve'}, 'bad').expect(401);
+    await call({op:'other'}).expect(400);
+    expect(client.retrieve).not.toHaveBeenCalled();
+    const p = { ...payment, mId: env.TOSS_EXPECTED_MID, orderId: 'NE123456', balanceAmount: 10000 };
+    client.retrieve.mockResolvedValue({ ...p, mId: 'other' });
+    await call({op:'confirm'}).expect(409);
+    await call({op:'cancel',reason:'취소',operationId:'refund-001'}).expect(409);
+    expect(client.confirm).not.toHaveBeenCalled();
+    expect(client.cancel).not.toHaveBeenCalled();
+    client.retrieve.mockResolvedValue({ ...p, status:'IN_PROGRESS' });
+    client.confirm.mockResolvedValue({ ...p, card:{ number:'redacted' } });
+    const response = await call({op:'confirm'}).expect(200);
+    expect(response.body.card).toBeUndefined();
+    client.retrieve.mockResolvedValue(p);
+    await call({op:'confirm'}).expect(200);
+    expect(client.confirm).toHaveBeenCalledTimes(1);
+    client.cancel.mockResolvedValue({ ...p, status:'CANCELED', balanceAmount:0 });
+    await call({op:'cancel',reason:'취소',operationId:'refund-001'}).expect(200);
+    expect(client.cancel).toHaveBeenCalledTimes(1);
+  });
+});
+
+it.each(['renderPaymentMethods', 'renderAgreement'])('blocks checkout on %s failure without retrying defaults', async method => {
+  const { renderTossWidgets } = await import('../src/pages/tossWidgets.js');
+  const widgets = { renderPaymentMethods:vi.fn(), renderAgreement:vi.fn() };
+  widgets[method].mockRejectedValue(new Error('widget unavailable'));
+  await expect(renderTossWidgets(widgets, { variantKey:'NOEUL', agreementVariantKey:'AGREEMENT' }, [], () => false))
+    .rejects.toThrow('widget unavailable');
+  expect(widgets[method]).toHaveBeenCalledTimes(1);
+  expect(widgets.renderPaymentMethods.mock.calls[0][0].variantKey).toBe('NOEUL');
+  if (method === 'renderAgreement') expect(widgets.renderAgreement.mock.calls[0][0].variantKey).toBe('AGREEMENT');
+});

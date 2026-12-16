@@ -1,3 +1,4 @@
+import { renderTossWidgets } from './tossWidgets.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { loadTossPayments } from '@tosspayments/tosspayments-sdk';
@@ -36,6 +37,10 @@ export function TossPaymentPage() {
 
         const { data } = await api.post('/payments/toss/prepare', { orderId });
         if (disposed) return;
+        if (!data.variantKey || !data.agreementVariantKey ||
+            (data.clientKey?.startsWith('live_') && (data.variantKey !== 'NOEUL' || data.agreementVariantKey !== 'AGREEMENT'))) {
+          throw Object.assign(new Error('Invalid configuration'), { code: 'PAYMENTS_NOT_CONFIGURED' });
+        }
         setOrder(data);
 
         const toss = await loadTossPayments(data.clientKey);
@@ -51,38 +56,18 @@ export function TossPaymentPage() {
         if (methodsEl) methodsEl.innerHTML = '';
         if (agreementEl) agreementEl.innerHTML = '';
 
-        let methods;
-        try {
-          methods = await widgets.renderPaymentMethods({
-            selector: '#toss-methods',
-            ...(data.variantKey ? { variantKey: data.variantKey } : {})
-          });
-        } catch (vErr) {
-          console.warn('[TossPayment] renderPaymentMethods variantKey fallback:', vErr);
-          methods = await widgets.renderPaymentMethods({ selector: '#toss-methods' });
-        }
-        if (disposed) { await methods.destroy(); return; }
-        handles.push(methods);
-
-        let agreement;
-        try {
-          agreement = await widgets.renderAgreement({
-            selector: '#toss-agreement',
-            ...(data.agreementVariantKey ? { variantKey: data.agreementVariantKey } : {})
-          });
-        } catch (vErr) {
-          console.warn('[TossPayment] renderAgreement variantKey fallback:', vErr);
-          agreement = await widgets.renderAgreement({ selector: '#toss-agreement' });
-        }
-        if (disposed) { await agreement.destroy(); return; }
-        handles.push(agreement);
-
+        if (!await renderTossWidgets(widgets, data, handles, () => disposed)) return;
         widgetsRef.current = widgets;
         setReady(true);
       } catch (err) {
         console.error('[TossPayment] setup failed:', err);
         if (!disposed) {
-          setMessage(err?.message || '결제를 준비할 수 없습니다. 로그인 상태와 주문 내역을 확인해주세요.');
+          handles.splice(0).forEach(handle => handle.destroy().catch(() => {}));
+          setMessage(err?.code === 'PAYMENTS_NOT_CONFIGURED'
+            ? '결제 설정을 확인하고 있습니다. 쇼핑몰에 문의해주세요.'
+            : err?.code === 'PAYMENT_MID_MISMATCH'
+              ? '결제 상점 확인이 필요합니다. 다시 결제하지 마시고 쇼핑몰에 문의해주세요.'
+              : '토스 결제창을 준비하지 못했습니다. 주문 내역과 로그인 상태를 확인해주세요.');
         }
       }
     }
@@ -231,7 +216,14 @@ export function TossPaymentSuccessPage() {
         const { data } = await api.post('/payments/toss/confirm', { orderId, paymentKey, amount });
         last = data;
         paid = data?.status === 'paid' && data?.orderId === orderId;
-      } catch { /* 결제는 승인됐을 수 있습니다 — 재결제가 아니라 조회로 확인합니다. */ }
+      } catch (err) {
+        if (err?.code === 'PAYMENT_MID_MISMATCH' || err?.code === 'PAYMENTS_NOT_CONFIGURED') {
+          finish('unknown', orderId, err.code === 'PAYMENT_MID_MISMATCH'
+            ? '결제 상점 확인이 필요합니다. 다시 결제하지 마시고 쇼핑몰에 문의해주세요.'
+            : '결제 설정을 확인하고 있습니다. 다시 결제하지 마시고 쇼핑몰에 문의해주세요.');
+          return;
+        }
+      }
 
       if (!paid) {
         // One automatic reconciliation. The recovery worker keeps retrying in
@@ -296,7 +288,7 @@ export function TossPaymentSuccessPage() {
 
     {state.phase === 'unknown' && <>
       <h1>결제 결과를 확인하지 못했습니다</h1>
-      <p role="alert">결제가 승인되었을 수 있으니 다시 결제하지 말고 주문 내역을 확인해주세요.</p>
+      <p role="alert">{state.message || '결제가 승인되었을 수 있으니 다시 결제하지 말고 주문 내역을 확인해주세요.'}</p>
       <p><Link href="/account">주문 내역 보기</Link></p>
     </>}
   </main>;

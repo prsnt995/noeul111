@@ -69,6 +69,7 @@ const PAYMENT_REVIEW_REASON_KO = {
 };
 
 function reviewReasonLabel(reason) {
+  if (reason === 'PAYMENT_MID_MISMATCH') return '토스 상점 ID 불일치 · 처리 보류';
   return PAYMENT_REVIEW_REASON_KO[reason] || reason || '사유 미확인';
 }
 
@@ -504,7 +505,7 @@ export function AdminOrdersPage() {
                 <span style={{ fontSize: '0.6875rem', color: '#b91c1c', fontWeight: 700 }}>
                   ⚠ 수동 확인 필요 · {reviewReasonLabel(ord.payment_review_reason)}
                 </span>
-                {ord.payment_status === 'paid' && (
+                {ord.payment_review_reason !== 'PAYMENT_MID_MISMATCH' && ord.payment_status === 'paid' && (
                   <button
                     type="button"
                     className="adm-btn"
@@ -790,11 +791,13 @@ export function AdminOrdersPage() {
                   사유: <strong>{reviewReasonLabel(selectedOrder.payment_review_reason)}</strong>
                 </p>
                 <p style={{ margin: '6px 0 0', color: '#52525b' }}>
-                  {selectedOrder.payment_status === 'paid'
+                  {selectedOrder.payment_review_reason === 'PAYMENT_MID_MISMATCH'
+                    ? '토스 관리자에서 결제 상점과 주문번호를 대조하세요. 자동 처리와 수동 완료가 중단되었습니다.'
+                    : selectedOrder.payment_status === 'paid'
                     ? 'PG 결제는 승인되었지만 재고/쿠폰 반영이 보류되었습니다. 상품 재고를 보정한 뒤 아래 버튼으로 마무리하거나, 위의 토스 결제 · 전체/부분 취소에서 환불하세요.'
                     : 'PG 상태 확인이 반복 실패했습니다. 위의 PG 결제 상태 확인을 다시 실행하고, 계속 실패하면 토스 콘솔에서 결제 상태를 확인하세요.'}
                 </p>
-                {selectedOrder.payment_status === 'paid' && (
+                {selectedOrder.payment_review_reason !== 'PAYMENT_MID_MISMATCH' && selectedOrder.payment_status === 'paid' && (
                   <button
                     type="button"
                     className="adm-btn adm-btn-primary"

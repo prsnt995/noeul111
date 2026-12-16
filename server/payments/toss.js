@@ -1,3 +1,4 @@
+import { tossConfig } from './config.js';
 import { createHash } from 'node:crypto';
 
 // 공식 API 계약: https://docs.tosspayments.com/reference
@@ -31,7 +32,7 @@ export function createTossClient({ secretKey, fetchImpl = fetch, timeoutMs = 550
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetchImpl(`https://api.tosspayments.com/v1/payments${path}`, {
-        method: body ? 'POST' : 'GET', signal: controller.signal,
+        redirect: 'error', method: body ? 'POST' : 'GET', signal: controller.signal,
         headers: { Authorization: `Basic ${Buffer.from(`${cleanSecret}:`).toString('base64')}`,
           'Content-Type': 'application/json', ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
@@ -60,18 +61,60 @@ export function createTossClient({ secretKey, fetchImpl = fetch, timeoutMs = 550
   };
 }
 
+function relayClient({ url, token, mid }) {
+  async function send(op, input) {
+    try {
+      const response = await fetch(url, {
+        method: 'POST', redirect: 'error', signal: globalThis.AbortSignal.timeout(55000),
+        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+        body: JSON.stringify({ op, mid, ...input }),
+      });
+      const result = await response.json();
+      if (response.ok) return result;
+      if (result?.code === 'PAYMENT_MID_MISMATCH') fail(result.code, 409);
+      if ([401,403].includes(response.status)) fail('PAYMENTS_NOT_CONFIGURED');
+      await reportTossError({ op, orderId: input.orderId, httpStatus: response.status, code: result?.code });
+      throw reportedFailure();
+    } catch (err) {
+      if (err instanceof PaymentError) throw err;
+      await reportTossError({ op, orderId: input.orderId, code: 'RELAY_UNAVAILABLE' });
+      throw reportedFailure();
+    }
+  }
+  return {
+    confirm: input => send('confirm', input),
+    retrieve: paymentKey => send('retrieve', { paymentKey }),
+    cancel: (paymentKey, reason, amount, operationId) => send('cancel', { paymentKey, reason, amount, operationId }),
+  };
+}
+
 // Every external call follows a durable claim; ambiguous responses keep the DB lock.
-export function createPaymentService({ env, store, client = createTossClient({ secretKey: env.TOSS_SECRET_KEY }) }) {
+export function createPaymentService({ env, store, client: injected }) {
   const required = ['readOrder','claimConfirmation','completeConfirmation','claimRefund','completeRefund','readPayment','reconcile','prepareAttempt','readAdminPayment','claimRecoveryBatch','deferRecovery'];
-  const cleanKey = val => typeof val === 'string' ? val.trim().replace(/^['"]|['"]$/g, '') : '';
-  const clientKey = cleanKey(env.TOSS_CLIENT_KEY);
-  const secretKey = cleanKey(env.TOSS_SECRET_KEY);
-  const clientMode = /^(test|live)_gck_/.exec(clientKey)?.[1];
-  const secretMode = /^(test|live)_gsk_/.exec(secretKey)?.[1];
-  const configured = () => Boolean(clientMode && clientMode === secretMode)
+  const config = tossConfig(env);
+  const { clientKey, variantKey, agreementVariantKey, live, mid } = config;
+  const client = injected || (live ? relayClient(config) : createTossClient({ secretKey: env.TOSS_SECRET_KEY }));
+  const configured = () => config.configured && (!mid || typeof store?.flagMerchantReview === 'function')
     && required.every(name => typeof store?.[name] === 'function');
   const available = async () => configured() && (!store.checkReady || await store.checkReady());
   const ready = async () => { if (!await available()) fail('PAYMENTS_NOT_CONFIGURED'); };
+  const guard = known => {
+    if (known?.merchantReview) fail('PAYMENT_MID_MISMATCH', 409);
+  };
+  async function checked(expected, request) {
+    try {
+      const payment = await request();
+      if (mid && payment?.mId !== mid) fail('PAYMENT_MID_MISMATCH', 409);
+      verify(payment, { ...expected, paymentKey: expected.paymentKey || payment?.paymentKey });
+      return payment;
+    } catch (err) {
+      if (err?.code === 'PAYMENT_MID_MISMATCH') {
+        await reportTossError({ op: 'merchant-review', code: err.code, orderId: expected.orderId });
+        await store.flagMerchantReview(expected);
+      }
+      throw err;
+    }
+  }
   const verify = (p, expected) => {
     if (!p || p.orderId !== expected.orderId || p.paymentKey !== expected.paymentKey || p.totalAmount !== expected.amount || p.currency !== 'KRW') fail('PAYMENT_RECONCILIATION_REQUIRED');
   };
@@ -82,21 +125,22 @@ export function createPaymentService({ env, store, client = createTossClient({ s
       await ready(); if (!id(orderId)) fail('INVALID_ORDER_ID', 400);
       const order = await store.readOrder(orderId, userId);
       if (!order) fail('ORDER_NOT_FOUND', 404);
+      guard(order);
       if (order.status !== 'pending_payment' || order.recoveryRequired || order.canResume !== true) fail('ORDER_STATE_INVALID', 409);
       if (!money(order.amount) || order.currency !== 'KRW' || order.orderId !== orderId || !key(order.customerKey)) fail('ORDER_NOT_READY', 409);
       await store.prepareAttempt(order);
       return { orderId, amount: order.amount, currency: 'KRW', orderName: String(order.orderName || 'NOEUL 주문').slice(0,100),
-        customerKey: order.customerKey, clientKey: clientKey || env.TOSS_CLIENT_KEY,
-        variantKey: env.TOSS_WIDGET_VARIANT_KEY || 'DEFAULT', agreementVariantKey: env.TOSS_AGREEMENT_VARIANT_KEY || 'AGREEMENT' };
+        customerKey: order.customerKey, clientKey, variantKey, agreementVariantKey };
     },
     // 조회 실패는 미결제 증거가 아닙니다. 신규 승인/환불 호출 없이 조회만 수행합니다.
     async recover(orderId, userId, admin = false) {
       await ready();
       const known = admin ? await store.readAdminPayment(orderId) : await store.readOrder(orderId, userId);
       if (!known) fail('ORDER_NOT_FOUND', 404);
+      guard(known);
       if (known.recoveryRequired) {
-        const payment = known.paymentKey ? await client.retrieve(known.paymentKey) : await client.retrieveOrder(known.orderId);
-        verify(payment, { ...known, paymentKey: known.paymentKey || payment.paymentKey });
+        if (live && !known.paymentKey) fail('PAYMENT_RECONCILIATION_REQUIRED',409);
+        const payment = await checked(known, () => known.paymentKey ? client.retrieve(known.paymentKey) : client.retrieveOrder(known.orderId));
         if (!['DONE','CANCELED','PARTIAL_CANCELED','ABORTED','EXPIRED'].includes(payment.status)) fail('PAYMENT_RECONCILIATION_REQUIRED',409);
         await store.reconcile(payment);
       }
@@ -130,6 +174,7 @@ export function createPaymentService({ env, store, client = createTossClient({ s
     async resolveReview(orderId) {
       if (!id(orderId)) fail('INVALID_ORDER_ID', 400);
       if (typeof store.resolveReview !== 'function') fail('PAYMENTS_NOT_CONFIGURED');
+      if (mid) guard(await store.readAdminPayment(orderId));
       const result = await store.resolveReview(orderId);
       if (result?.ok === false) fail(result.reason || 'PAYMENT_REVIEW_NOT_APPLICABLE', 409);
       return result || { ok: true };
@@ -143,6 +188,7 @@ export function createPaymentService({ env, store, client = createTossClient({ s
       if (!id(orderId) || !money(amount) || !key(paymentKey)) fail('INVALID_PAYMENT', 400);
       const order = await store.readOrder(orderId, userId);
       if (!order) fail('ORDER_NOT_FOUND', 404);
+      guard(order);
       if (order.amount !== amount || order.currency !== 'KRW') fail('AMOUNT_MISMATCH', 400);
       const claim = await store.claimConfirmation({ orderId, amount, paymentKey, userId });
       if (claim?.state === 'paid') return { orderId, status: 'paid' };
@@ -150,9 +196,8 @@ export function createPaymentService({ env, store, client = createTossClient({ s
       let payment = null;
       let step = 'toss-confirm';
       try {
-        payment = await client.confirm({ orderId, amount, paymentKey });
-        step = 'verify-response';
-        verify(payment, { orderId, amount, paymentKey });
+        const expected = { orderId, amount, paymentKey };
+        payment = await checked(expected, () => client.confirm(expected));
         // 가상계좌는 별도 입금·만료 계약 구현 전 비활성화합니다. 입금 대기는 성공이 아닙니다.
         step = 'status-not-done';
         if (payment.status !== 'DONE') fail('PAYMENT_RECONCILIATION_REQUIRED');
@@ -160,6 +205,7 @@ export function createPaymentService({ env, store, client = createTossClient({ s
         await store.completeConfirmation({ orderId, amount, paymentKey, userId }, payment);
         return { orderId, status: 'paid' };
       } catch (err) {
+        if (['PAYMENT_MID_MISMATCH','PAYMENTS_NOT_CONFIGURED'].includes(err?.code)) throw err;
         // 토스 호출 실패는 call()에서 이미 기록됨. 그 뒤 단계(응답 검증·DB 반영) 실패를 남긴다.
         if (!err?.reported) await reportTossError({ op: 'confirm-flow', orderId, step, httpStatus: null, code: err?.code || err?.name || 'UNKNOWN',
           message: String(err?.message || '').slice(0, 300), tossStatus: payment?.status || null, tossMethod: payment?.method || null });
@@ -169,20 +215,27 @@ export function createPaymentService({ env, store, client = createTossClient({ s
     async refund(input) {
       await ready();
       if (!key(input.orderId) || !money(input.amount) || !/^[A-Za-z0-9._:-]{8,200}$/.test(input.operationId || '') || typeof input.reason !== 'string' || !input.reason.trim() || input.reason.length > 200) fail('INVALID_REFUND',400);
+      if (mid) guard(await store.readAdminPayment(input.orderId));
       const claim = await store.claimRefund(input);
       if (claim?.state === 'completed') return claim.result;
       if (claim?.state !== 'claimed') fail('PAYMENT_RECONCILIATION_REQUIRED',409);
       try {
         if (claim.isPartialCancelable === false && input.amount !== claim.balanceBefore) fail('FULL_REFUND_ONLY',409);
         if (claim.amount !== input.amount || !money(claim.balanceBefore) || input.amount > claim.balanceBefore) fail('PAYMENT_RECONCILIATION_REQUIRED');
-        const payment = await client.cancel(claim.paymentKey, input.reason, input.amount, input.operationId);
-        verify(payment, { orderId: claim.orderId, amount: claim.originalAmount, paymentKey: claim.paymentKey });
+        const expected = { orderId: claim.orderId, amount: claim.originalAmount, paymentKey: claim.paymentKey };
+        if (mid) {
+          const before = await checked(expected, () => client.retrieve(claim.paymentKey));
+          if (before.balanceAmount !== claim.balanceBefore) fail('PAYMENT_RECONCILIATION_REQUIRED');
+        }
+        const payment = await checked(expected, () => client.cancel(claim.paymentKey, input.reason, input.amount, input.operationId));
         if (!['CANCELED','PARTIAL_CANCELED'].includes(payment.status) || payment.balanceAmount !== claim.balanceBefore - input.amount) fail('PAYMENT_RECONCILIATION_REQUIRED');
         const cancel = payment.cancels?.find(item => item.transactionKey === payment.lastTransactionKey);
         if (!cancel || cancel.cancelStatus !== 'DONE' || cancel.cancelAmount !== input.amount || cancel.refundableAmount !== payment.balanceAmount) fail('PAYMENT_RECONCILIATION_REQUIRED');
         await store.completeRefund(input, payment);
         return { status: payment.status, balanceAmount: payment.balanceAmount };
-      } catch (err) { console.error('[toss] refund not completed', input.orderId, err?.code || err?.message); fail('PAYMENT_RECONCILIATION_REQUIRED'); }
+      } catch (err) {
+        if (['PAYMENT_MID_MISMATCH','PAYMENTS_NOT_CONFIGURED'].includes(err?.code)) throw err;
+        console.error('[toss] refund not completed', input.orderId, err?.code || err?.message); fail('PAYMENT_RECONCILIATION_REQUIRED'); }
     },
     async webhook(body) {
       await ready();
@@ -193,8 +246,8 @@ export function createPaymentService({ env, store, client = createTossClient({ s
       // 웹훅 입력의 상태·금액을 믿지 않고 PG에 직접 조회합니다.
       // 모르는 시도나 DB 저장 실패를 성공 응답으로 처리하지 않습니다.
       if (!known) fail('PAYMENT_RECONCILIATION_REQUIRED');
-      const payment = await client.retrieve(paymentKey);
-      verify(payment, { ...known, paymentKey });
+      guard(known);
+      const payment = await checked({ ...known, paymentKey }, () => client.retrieve(paymentKey));
       await store.reconcile(payment);
     },
   };

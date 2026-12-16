@@ -220,7 +220,7 @@ export function AdminDashboardPage() {
           }}
         >
           <strong>운영 결제 자동화 설정이 누락되었습니다.</strong>{' '}
-          {!paymentConfig.tossConfigured && 'TOSS_CLIENT_KEY/TOSS_SECRET_KEY, '}
+          {!paymentConfig.tossConfigured && '토스 위젯 키 및 결제 서버 설정, '}
           {!paymentConfig.webhookConfigured && 'TOSS_WEBHOOK_SECRET, '}
           {!paymentConfig.cronConfigured && 'PAYMENTS_CRON_SECRET(또는 CRON_SECRET), '}
           값을 Vercel 환경 변수에 설정해야 결제 복구·웹훅이 자동으로 동작합니다.

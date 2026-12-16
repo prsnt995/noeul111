@@ -1,3 +1,4 @@
+import { tossConfig } from '../server/payments/config.js';
 import { sanitizeDetailBlocks, assembleDetailBlock } from '../src/utils/detailBlocks.js';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import multer from 'multer';
@@ -551,7 +552,7 @@ export function registerAdminRoutes(app, ctx) {
       } catch { salesBySource = []; }
       const paymentConfig = {
         production: process.env.NODE_ENV === 'production',
-        tossConfigured: Boolean(process.env.TOSS_CLIENT_KEY && process.env.TOSS_SECRET_KEY),
+        tossConfigured: tossConfig(process.env).configured,
         webhookConfigured: Boolean(process.env.TOSS_WEBHOOK_SECRET),
         cronConfigured: Boolean(process.env.PAYMENTS_CRON_SECRET || process.env.CRON_SECRET),
       };
@@ -604,7 +605,7 @@ export function registerAdminRoutes(app, ctx) {
           alerts: { confirmingStale: 0, recoveryRequired: 0, needsReview: 0, paymentMismatch: 0 },
           paymentConfig: {
             production: process.env.NODE_ENV === 'production',
-            tossConfigured: Boolean(process.env.TOSS_CLIENT_KEY && process.env.TOSS_SECRET_KEY),
+            tossConfigured: tossConfig(process.env).configured,
             webhookConfigured: Boolean(process.env.TOSS_WEBHOOK_SECRET),
             cronConfigured: Boolean(process.env.PAYMENTS_CRON_SECRET || process.env.CRON_SECRET),
           },

@@ -14,11 +14,12 @@ export function createPaymentStore({ database }) {
     if (!admin) query = query.eq('user_id', userId);
     const order = unwrap(await query.maybeSingle());
     if (!order) return null;
-    const payment = unwrap(await db().from('payments').select('payment_key,status,balance_amount,recovery_required,provider_status').eq('order_id', order.id).maybeSingle());
+    const payment = unwrap(await db().from('payments').select('payment_key,status,balance_amount,recovery_required,provider_status,review_reason').eq('order_id', order.id).maybeSingle());
     const pending = order.status === 'pending_payment' && new Date(order.expires_at).getTime() > Date.now();
     return {
       orderId: order.order_number, amount: order.amount, currency: 'KRW', status: order.status,
       orderName: 'NOEUL 주문', customerKey: `customer_${order.user_id}`,
+      merchantReview: payment?.review_reason === 'PAYMENT_MID_MISMATCH',
       paymentKey: payment?.payment_key || null,
       balanceAmount: payment?.balance_amount ?? 0,
       isPartialCancelable: true,
@@ -80,11 +81,19 @@ export function createPaymentStore({ database }) {
       ]);
       return { confirmingStale, recoveryRequired, needsReview };
     },
+    async flagMerchantReview({ paymentKey, orderId }) {
+      // Only annotate the existing claim. Never advance a payment state here.
+      const order = unwrap(await db().from('orders').select('id').eq('order_number', orderId).single());
+      let query = db().from('payments').update({ needs_review: true, review_reason: 'PAYMENT_MID_MISMATCH' })
+        .eq('order_id', order.id);
+      query = paymentKey ? query.eq('payment_key', paymentKey) : query.is('payment_key', null);
+      unwrap(await query.select('order_id').single());
+    },
     async readPayment(paymentKey) {
-      const payment = unwrap(await db().from('payments').select('payment_key,order_id').eq('payment_key', paymentKey).maybeSingle());
+      const payment = unwrap(await db().from('payments').select('payment_key,order_id,review_reason').eq('payment_key', paymentKey).maybeSingle());
       if (!payment) return null;
       const order = unwrap(await db().from('orders').select('order_number,amount').eq('id', payment.order_id).maybeSingle());
-      return order ? { orderId: order.order_number, amount: order.amount, paymentKey } : null;
+      return order ? { orderId: order.order_number, amount: order.amount, paymentKey, merchantReview: payment.review_reason === 'PAYMENT_MID_MISMATCH' } : null;
     },
     reconcile: payment => action('reconcile', { payment }),
     claimRecoveryBatch: ({ limit, now, leaseMs }) => action('claim_recovery', { limit, now, leaseMs }),

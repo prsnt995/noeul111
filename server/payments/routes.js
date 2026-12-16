@@ -1,3 +1,4 @@
+import { tossConfig } from './config.js';
 import { PaymentError } from './toss.js';
 
 export function registerPaymentRoutes(app, { service, authenticate, staff, stepUp, limiter, webhookLimiter, auditLog }) {
@@ -33,7 +34,7 @@ export function registerPaymentRoutes(app, { service, authenticate, staff, stepU
         ready,
         production: process.env.NODE_ENV === 'production',
         secrets: {
-          toss: Boolean(process.env.TOSS_CLIENT_KEY && process.env.TOSS_SECRET_KEY),
+          toss: tossConfig(process.env).configured,
           webhook: Boolean(process.env.TOSS_WEBHOOK_SECRET),
           cron: Boolean(process.env.PAYMENTS_CRON_SECRET || process.env.CRON_SECRET),
         },
