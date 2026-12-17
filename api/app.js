@@ -1,3 +1,4 @@
+import { calculateShippingFee, shippingPolicy } from '../src/utils/shipping.js';
 import { checkoutSavings } from '../src/utils/offers.js';
 import { POLICY_VERSION, business as verifiedBusiness } from '../src/config/business.js';
 import 'dotenv/config';
@@ -172,49 +173,10 @@ const requestId = req => req.headers['x-request-id'] || random().slice(2);
 app.use((req, res, next) => { req.requestId = requestId(req); res.set('X-Request-ID', req.requestId); next(); });
 const database = () => { if (!serverSb) throw new Error('Supabase is not configured'); return serverSb.schema('app'); };
 
-// Authoritative shipping configuration.
-// General products are free by default; socks-only orders of 1-2 pairs pay a fee.
 async function getShippingConfig() {
-  const defaults = { threshold: 0, fee: 0, socks_fee: 3000, socks_free_pairs: 3 };
-  try {
-    const { data: row } = await database().from('content').select('value').eq('key', 'shipping').eq('published', true).maybeSingle();
-    const policy = row?.value || {};
-    const threshold = Number(policy.threshold ?? policy.free_threshold ?? defaults.threshold);
-    const fee = Number(policy.fee ?? policy.general_fee ?? defaults.fee);
-    const socks_fee = Number(policy.socks_fee ?? defaults.socks_fee);
-    const socks_free_pairs = Number(policy.socks_free_pairs ?? defaults.socks_free_pairs);
-    if ([threshold, fee, socks_fee, socks_free_pairs].every(Number.isFinite)) {
-      return { threshold, fee, socks_fee, socks_free_pairs };
-    }
-  } catch { /* fall through to defaults */ }
-  return defaults;
-}
-
-function isSocksProduct(product) {
-  const slug = String(product?.categories?.slug || product?.category || product?.category_slug || '').toLowerCase();
-  if (slug === 'socks' || slug === 'sock') return true;
-  const name = `${product?.name_ko || ''} ${product?.name_en || ''} ${product?.name || ''}`.toLowerCase();
-  return name.includes('sock') || name.includes('양말') || name.includes('삭스');
-}
-
-function calculateShippingFee(lines, variants, cfg, subtotal, discount) {
-  if (!Array.isArray(lines) || lines.length === 0) return 0;
-  const c = cfg || { threshold: 0, fee: 0, socks_fee: 3000, socks_free_pairs: 3 };
-  let sockQty = 0;
-  let hasOther = false;
-  for (const line of lines) {
-    const variant = (variants || []).find(v => v.id === line.variant_id);
-    const product = variant?.products || {};
-    if (isSocksProduct(product)) sockQty += Number(line.quantity || 0);
-    else hasOther = true;
-  }
-  // Socks-only orders: charge for 1-2 pairs, free from 3 pairs up.
-  if (!hasOther) {
-    return (sockQty >= 1 && sockQty < (c.socks_free_pairs || 3)) ? (c.socks_fee || 0) : 0;
-  }
-  // Mixed / other products: general rule.
-  const net = (subtotal || 0) - (discount || 0);
-  return net >= (c.threshold || 0) ? 0 : (c.fee || 0);
+  const { data, error } = await database().from('content').select('value').eq('key', 'shipping').eq('published', true).maybeSingle();
+  if (error) throw error;
+  return shippingPolicy(data?.value);
 }
 
 // Finding #10: strict line validation shared by quote and order creation.
@@ -1149,7 +1111,7 @@ app.get('/api/v1/pages/:slug', async (req, res) => { try { const slug = String(r
 // CMS / SETTINGS
 app.get('/api/v1/content/home', async (req, res) => { try { const { data, error: e } = await database().from('content').select('value').eq('key', 'home').eq('published', true).maybeSingle(); if (e || !data) return error(res, 404, 'CONTENT_NOT_FOUND'); const value = data.value || {}; res.json({ success: true, data: value.sections || value }); } catch { error(res, 503, 'CONTENT_UNAVAILABLE'); } });
 app.get('/api/v1/content/menu', async (req, res) => { try { const { data, error: e } = await database().from('content').select('value').eq('key', 'menu').eq('published', true).maybeSingle(); if (e || !data) return error(res, 404, 'CONTENT_NOT_FOUND'); res.json({ success: true, data: data.value || [] }); } catch { error(res, 503, 'CONTENT_UNAVAILABLE'); } });
-app.get('/api/v1/store/settings/public', async (req, res) => { try { const { data, error: e } = await database().from('content').select('key,value').in('key', ['shipping','site']).eq('published', true); if (e) throw e; const rows = {}; (data || []).forEach(r => { rows[r.key] = r.value; }); const site = rows.site || {}; const shipCfg = await getShippingConfig(); res.json({ success: true, data: { site_name: site.name || 'NOEUL', currency: 'KRW', shipping_policy: { threshold: shipCfg.threshold, fee: shipCfg.fee, socks_fee: shipCfg.socks_fee, socks_free_pairs: shipCfg.socks_free_pairs }, free_shipping_threshold: shipCfg.threshold, shipping_fee: shipCfg.fee } }); } catch { error(res, 503, 'SETTINGS_UNAVAILABLE'); } });
+app.get('/api/v1/store/settings/public', async (req, res) => { try { const { data, error: e } = await database().from('content').select('key,value').in('key', ['shipping','site']).eq('published', true); if (e) throw e; const rows = {}; (data || []).forEach(r => { rows[r.key] = r.value; }); const site = rows.site || {}; const shipCfg = shippingPolicy(rows.shipping); res.json({ success: true, data: { site_name: site.name || 'NOEUL', currency: 'KRW', shipping_policy: shipCfg, free_shipping_threshold: shipCfg.threshold, shipping_fee: shipCfg.fee } }); } catch { error(res, 503, 'SETTINGS_UNAVAILABLE'); } });
 
 // CART (finding #20: shipping quote comes from saved settings)
 app.get('/api/v1/cart', authenticate, async (req, res) => { try { const uid = req.locals.session.user_id; const { data: rows, error: e } = await database().from('cart_items').select('quantity,variant_id,product_variants(*,products(*,categories(slug)))').eq('user_id', uid); if (e) throw e; const items = (rows || []).map(r => ({ variant_id: r.variant_id, quantity: r.quantity, product_variants: r.product_variants })); const subtotal = items.reduce((sum, i) => { const base = i.product_variants?.products || {}; return sum + (Math.max(1, (base.discount_price || base.price || 0) + (i.product_variants?.price_delta || 0)) * i.quantity); }, 0); const shipCfg = await getShippingConfig(); const shippingFee = items.length === 0 ? 0 : calculateShippingFee(items, items.map(i => i.product_variants), shipCfg, subtotal, 0); res.json({ success: true, data: { items, subtotal, shipping_fee: shippingFee, total_amount: subtotal + shippingFee, item_count: items.reduce((s, i) => s + i.quantity, 0) } }); } catch { error(res, 503, 'CART_UNAVAILABLE'); } });

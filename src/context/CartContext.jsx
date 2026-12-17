@@ -1,3 +1,4 @@
+import { FREE_SHIPPING, shippingPolicy as normalizeShipping } from '../utils/shipping.js';
 import { offerSavings } from '../utils/offers.js';
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { useToast } from './ToastContext.jsx';
@@ -8,7 +9,6 @@ const CartContext = createContext();
 const STORAGE_KEY = 'noeul_cart';
 const BUYNOW_KEY = 'noeul_buynow';
 
-const DEFAULT_SHIPPING_POLICY = { threshold: 0, fee: 0, socks_fee: 3000, socks_free_pairs: 3 };
 
 function isSocksCartItem(item) {
   const category = String(item?.category || item?.product_category || '').toLowerCase();
@@ -122,7 +122,7 @@ export function CartProvider({ children }) {
 
   const [buyNowItem, setBuyNowItem] = useState(readBuyNow);
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [shippingPolicy, setShippingPolicy] = useState(DEFAULT_SHIPPING_POLICY);
+  const [shippingPolicy, setShippingPolicy] = useState(FREE_SHIPPING);
   // Coupon applied on the cart page. Kept in context (and sessionStorage) so
   // checkout can send the same code; previously the discount preview was lost
   // as soon as the customer navigated to checkout.
@@ -154,13 +154,7 @@ export function CartProvider({ children }) {
     api.get('/store/settings/public')
       .then((r) => {
         if (active && r?.success) {
-          const sp = r.data?.shipping_policy || {};
-          setShippingPolicy({
-            threshold: Number(sp.threshold ?? 0),
-            fee: Number(sp.fee ?? 0),
-            socks_fee: Number(sp.socks_fee ?? 3000),
-            socks_free_pairs: Number(sp.socks_free_pairs ?? 3),
-          });
+          setShippingPolicy(normalizeShipping(r.data?.shipping_policy));
         }
       })
       .catch(() => {});
@@ -275,7 +269,7 @@ export function CartProvider({ children }) {
     const sockQty = items.reduce((sum, item) => (isSocksCartItem(item) ? sum + (item.quantity || 0) : sum), 0);
     const hasOther = items.some((item) => !isSocksCartItem(item));
     if (!hasOther) {
-      const threshold = shippingPolicy.socks_free_pairs || 3;
+      const threshold = shippingPolicy.socks_free_pairs || 1;
       return (sockQty >= 1 && sockQty < threshold) ? (shippingPolicy.socks_fee || 0) : 0;
     }
     const net = subtotal;

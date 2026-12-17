@@ -1,3 +1,4 @@
+import { FREE_SHIPPING } from '../../utils/shipping.js';
 import React, { useState, useEffect } from 'react';
 import { AdminLayout } from '../../components/admin/AdminLayout.jsx';
 import { PageHeader } from '../../components/admin/ui/PageHeader.jsx';
@@ -21,7 +22,7 @@ export function AdminSettingsPage() {
   const [settings, setSettings] = useState({
     payment_info: { bank_name: '', account_holder: '', account_number: '', currency: 'KRW', payment_instructions_ko: '' },
     business_info: { company_name: '', ceo: '', business_number: '', ecommerce_number: '', address: '', cs_phone: '', cs_email: '' },
-    shipping_policy: { threshold: 0, fee: 0, socks_fee: 3000, socks_free_pairs: 3 },
+    shipping_policy: FREE_SHIPPING,
     header_config: { announcement_enabled: false, announcement_ko: '', announcement_bg: '#121213', announcement_color: '#ffffff' },
     about_story: ''
   });
@@ -399,10 +400,10 @@ export function AdminSettingsPage() {
                 </div>
 
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">양말 배송비 (1~2켤레, 원)</label>
+                  <label className="form-label">양말 무료배송 기준 미만 배송비 (원)</label>
                   <input
                     type="number"
-                    value={settings.shipping_policy?.socks_fee ?? 3000}
+                    value={settings.shipping_policy?.socks_fee ?? 0}
                     onChange={(e) => setSettings({
                       ...settings,
                       shipping_policy: { ...settings.shipping_policy, socks_fee: Number(e.target.value) }
@@ -415,7 +416,7 @@ export function AdminSettingsPage() {
                   <label className="form-label">양말 무료배송 기준 (켤레)</label>
                   <input
                     type="number"
-                    value={settings.shipping_policy?.socks_free_pairs ?? 3}
+                    value={settings.shipping_policy?.socks_free_pairs ?? 1}
                     onChange={(e) => setSettings({
                       ...settings,
                       shipping_policy: { ...settings.shipping_policy, socks_free_pairs: Number(e.target.value) }
