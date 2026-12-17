@@ -1,4 +1,5 @@
 import React from 'react';
+import { CollectionHome } from '../components/home/CollectionHome.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { useStorefrontHome } from '../hooks/useStorefrontHome.js';
 import { HomeHero } from '../components/home/HomeHero.jsx';
@@ -15,6 +16,11 @@ import { getOptimizedImageUrl, getPrimaryProductImage, safeHttpUrl } from '../ut
 export function HomePage() {
   const { t } = useLanguage();
   const { data, loading, error } = useStorefrontHome();
+
+  // Keep the CMS layout available for stores using the page builder.
+  if (import.meta.env.VITE_HOME_LAYOUT !== 'editor') {
+    return <CollectionHome categories={data?.categories} />;
+  }
 
   if (loading && !data) {
     return (

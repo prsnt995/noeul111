@@ -1,0 +1,377 @@
+[
+  {
+    "title": "Knitwear",
+    "label": "니트",
+    "cover": 13,
+    "items": [
+      {
+        "image": 17,
+        "sku": "6",
+        "ko": "케이블 가디건",
+        "en": "Cable cardigan",
+        "shade": "Burgundy",
+        "hex": "#842236",
+        "query": "가디건"
+      },
+      {
+        "image": 14,
+        "sku": "3",
+        "ko": "스트라이프 니트",
+        "en": "Striped knit",
+        "shade": "Black",
+        "hex": "#1b1b20",
+        "query": "니트"
+      },
+      {
+        "image": 15,
+        "sku": "4",
+        "ko": "스트라이프 집업",
+        "en": "Striped zip knit",
+        "shade": "Red",
+        "hex": "#b34a49",
+        "query": "집업"
+      },
+      {
+        "image": 13,
+        "sku": "2",
+        "ko": "컬러 블록 니트",
+        "en": "Colour block knit",
+        "shade": "Multicolour",
+        "hex": "#de9742",
+        "query": "니트"
+      },
+      {
+        "image": 16,
+        "sku": "5",
+        "ko": "레인보우 가디건",
+        "en": "Rainbow cardigan",
+        "shade": "Multicolour",
+        "hex": "#c52a3c",
+        "query": "가디건"
+      }
+    ]
+  },
+  {
+    "title": "Tops",
+    "label": "상의",
+    "cover": 5,
+    "items": [
+      {
+        "image": 0,
+        "sku": "4-556",
+        "ko": "스트라이프 긴팔 티",
+        "en": "Striped long sleeve",
+        "shade": "Ivory",
+        "hex": "#eae5d8",
+        "query": "티셔츠"
+      },
+      {
+        "image": 5,
+        "sku": "9090",
+        "ko": "데님 셔츠",
+        "en": "Denim shirt",
+        "shade": "Indigo",
+        "hex": "#254266",
+        "query": "셔츠"
+      },
+      {
+        "image": 21,
+        "sku": "HODDI",
+        "ko": "라운드 맨투맨",
+        "en": "Crewneck sweatshirt",
+        "shade": "Pink",
+        "hex": "#f1818a",
+        "query": "맨투맨"
+      },
+      {
+        "image": 19,
+        "sku": "8",
+        "ko": "후드 집업",
+        "en": "Zip hoodie",
+        "shade": "Grey",
+        "hex": "#bcbcbf",
+        "query": "후드"
+      },
+      {
+        "image": 1,
+        "sku": "8159",
+        "ko": "헨리넥 티셔츠",
+        "en": "Henley top",
+        "shade": "Navy",
+        "hex": "#21253a",
+        "query": "티셔츠"
+      },
+      {
+        "image": 2,
+        "sku": "8223",
+        "ko": "포켓 티셔츠",
+        "en": "Pocket tee",
+        "shade": "White",
+        "hex": "#fafafa",
+        "query": "티셔츠"
+      },
+      {
+        "image": 3,
+        "sku": "8238",
+        "ko": "레이어드 티셔츠",
+        "en": "Layered tee",
+        "shade": "Black",
+        "hex": "#171717",
+        "query": "티셔츠"
+      },
+      {
+        "image": 4,
+        "sku": "8831",
+        "ko": "스트링 긴팔 티",
+        "en": "Drawstring top",
+        "shade": "White",
+        "hex": "#fafafa",
+        "query": "티셔츠"
+      },
+      {
+        "image": 18,
+        "sku": "7",
+        "ko": "슬림 터틀넥",
+        "en": "Slim turtleneck",
+        "shade": "Oatmeal",
+        "hex": "#e8c8af",
+        "query": "폴라"
+      },
+      {
+        "image": 20,
+        "sku": "9",
+        "ko": "슬림 터틀넥",
+        "en": "Slim turtleneck",
+        "shade": "Brown",
+        "hex": "#75513c",
+        "query": "폴라"
+      },
+      {
+        "image": 23,
+        "sku": "HODDI WITH CAP",
+        "ko": "후드 티셔츠",
+        "en": "Hoodie",
+        "shade": "Camel",
+        "hex": "#947055",
+        "query": "후드"
+      }
+    ]
+  },
+  {
+    "title": "Vests",
+    "label": "조끼",
+    "cover": 8,
+    "items": [
+      {
+        "image": 7,
+        "sku": "A-100",
+        "ko": "라운드 베스트",
+        "en": "Round neck vest",
+        "shade": "Cream",
+        "hex": "#ece3d1",
+        "query": "조끼"
+      },
+      {
+        "image": 8,
+        "sku": "S-001",
+        "ko": "브이넥 니트 조끼",
+        "en": "V-neck vest",
+        "shade": "Forest",
+        "hex": "#15462f",
+        "query": "조끼"
+      },
+      {
+        "image": 9,
+        "sku": "S-002",
+        "ko": "사이드 버튼 베스트",
+        "en": "Button vest",
+        "shade": "Blue",
+        "hex": "#6b829e",
+        "query": "조끼"
+      },
+      {
+        "image": 11,
+        "sku": "S-004",
+        "ko": "니트 베스트",
+        "en": "Knit vest",
+        "shade": "Rose",
+        "hex": "#dfac98",
+        "query": "조끼"
+      },
+      {
+        "image": 10,
+        "sku": "S-003",
+        "ko": "배색 베스트",
+        "en": "Contrast vest",
+        "shade": "Grey",
+        "hex": "#777677",
+        "query": "조끼"
+      },
+      {
+        "image": 12,
+        "sku": "1",
+        "ko": "버튼 니트 조끼",
+        "en": "Button knit vest",
+        "shade": "Lime",
+        "hex": "#9eb638",
+        "query": "조끼"
+      }
+    ]
+  },
+  {
+    "title": "Denim",
+    "label": "데님",
+    "cover": 30,
+    "items": [
+      {
+        "image": 25,
+        "sku": "A001",
+        "ko": "와이드 데님",
+        "en": "Wide jeans",
+        "shade": "Blue",
+        "hex": "#466999",
+        "query": "데님"
+      },
+      {
+        "image": 30,
+        "sku": "A008",
+        "ko": "인디고 데님",
+        "en": "Indigo jeans",
+        "shade": "Indigo",
+        "hex": "#374862",
+        "query": "데님"
+      },
+      {
+        "image": 28,
+        "sku": "A006",
+        "ko": "워시드 부츠컷",
+        "en": "Washed bootcut",
+        "shade": "Vintage blue",
+        "hex": "#668297",
+        "query": "데님"
+      },
+      {
+        "image": 34,
+        "sku": "A012",
+        "ko": "워시드 와이드 팬츠",
+        "en": "Washed wide jeans",
+        "shade": "Dark blue",
+        "hex": "#243952",
+        "query": "데님"
+      },
+      {
+        "image": 27,
+        "sku": "A003",
+        "ko": "포인트 포켓 데님",
+        "en": "Pocket jeans",
+        "shade": "Blue",
+        "hex": "#40577f",
+        "query": "데님"
+      },
+      {
+        "image": 29,
+        "sku": "A007",
+        "ko": "그레이 데님",
+        "en": "Grey jeans",
+        "shade": "Grey",
+        "hex": "#717680",
+        "query": "데님"
+      },
+      {
+        "image": 31,
+        "sku": "A009",
+        "ko": "와이드 진",
+        "en": "Wide jeans",
+        "shade": "Blue",
+        "hex": "#486286",
+        "query": "데님"
+      },
+      {
+        "image": 32,
+        "sku": "A010",
+        "ko": "그린 워시 데님",
+        "en": "Green wash jeans",
+        "shade": "Olive",
+        "hex": "#556759",
+        "query": "데님"
+      },
+      {
+        "image": 39,
+        "sku": "J-002",
+        "ko": "스트링 데님",
+        "en": "Drawstring jeans",
+        "shade": "Light blue",
+        "hex": "#98bfe4",
+        "query": "데님"
+      }
+    ]
+  },
+  {
+    "title": "Pants",
+    "label": "팬츠",
+    "cover": 38,
+    "items": [
+      {
+        "image": 38,
+        "sku": "J-001",
+        "ko": "핀턱 슬랙스",
+        "en": "Pleated trousers",
+        "shade": "Brown",
+        "hex": "#65463a",
+        "query": "슬랙스"
+      },
+      {
+        "image": 35,
+        "sku": "A013",
+        "ko": "와이드 팬츠",
+        "en": "Wide trousers",
+        "shade": "Black",
+        "hex": "#19191a",
+        "query": "팬츠"
+      },
+      {
+        "image": 40,
+        "sku": "J-003",
+        "ko": "스트링 팬츠",
+        "en": "Drawstring pants",
+        "shade": "Black",
+        "hex": "#1b1b1c",
+        "query": "팬츠"
+      },
+      {
+        "image": 33,
+        "sku": "A011",
+        "ko": "블랙 팬츠",
+        "en": "Black trousers",
+        "shade": "Black",
+        "hex": "#181820",
+        "query": "팬츠"
+      }
+    ]
+  },
+  {
+    "title": "Socks",
+    "label": "양말",
+    "cover": 92,
+    "items": [
+      {
+        "image": 91,
+        "ko": "크리스마스 양말 세트 A",
+        "en": "Christmas socks A",
+        "shade": "4 pairs",
+        "hex": "#c92b33",
+        "query": "양말",
+        "box": 93
+      },
+      {
+        "image": 92,
+        "ko": "크리스마스 양말 세트 B",
+        "en": "Christmas socks B",
+        "shade": "4 pairs",
+        "hex": "#165234",
+        "query": "양말",
+        "box": 94
+      }
+    ]
+  }
+]
