@@ -130,3 +130,22 @@ it('defers Google profile and session creation until verification and welcomes o
   expect(send.mock.calls.filter(([m]) => m.template === 'welcome')).toHaveLength(1);
 });
 
+it('uses Gmail TLS for the configured Gmail mailbox and preserves the Google recipient', async () => {
+  vi.stubEnv('SMTP_HOST', '0.0.0.0');
+  vi.stubEnv('SMTP_PORT', '587');
+  vi.stubEnv('SMTP_USER', ' sender@gmail,com\n');
+  vi.stubEnv('SMTP_PASS', 'aaaa bbbb cccc dddd\n');
+  vi.stubEnv('EMAIL_FROM', '');
+  vi.stubEnv('RESEND_API_KEY', '');
+  const { default: nodemailer } = await import('nodemailer');
+  const sendMail = vi.fn().mockResolvedValue({ messageId: 'mock' });
+  const transport = vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail });
+  await emailService.sendMail({ to: 'customer@example.com', template: 'google-otp', data: { code: '123456' } });
+  expect(transport).toHaveBeenCalledWith(expect.objectContaining({
+    host: 'smtp.gmail.com', port: 465, secure: true, requireTLS: true,
+    auth: { user: 'sender@gmail.com', pass: 'aaaabbbbccccdddd' },
+  }));
+  expect(sendMail.mock.calls[0][0].to).toBe('customer@example.com');
+  expect(sendMail.mock.calls[0][0].from).toContain('sender@gmail.com');
+});
+

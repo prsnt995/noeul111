@@ -115,17 +115,37 @@ export function renderTemplate(template, data = {}) {
   }
 }
 
-const createTransporter = () => {
-  const host = process.env.SMTP_HOST || 'smtp.gmail.com';
-  const port = parseInt(process.env.SMTP_PORT || '587', 10);
-  const user = process.env.SMTP_USER || process.env.GMAIL_USER || 'noeulenterprises@gmail.com';
-  const pass = process.env.SMTP_PASS || process.env.GMAIL_PASS || process.env.EMAIL_PASSWORD;
+// Environment values pasted into hosting dashboards can include line endings.
+function cleanSetting(value) {
+  return String(value || '').trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+}
 
-  if (pass) {
-    return nodemailer.createTransport({ host, port, secure: port === 465, auth: { user, pass } });
-  }
-  return nodemailer.createTransport({ streamTransport: true, newline: 'unix', buffer: true });
-};
+function smtpUser() {
+  return cleanSetting(process.env.SMTP_USER || process.env.GMAIL_USER || 'noeulenterprises@gmail.com')
+    .replace(/@gmail,com$/i, '@gmail.com');
+}
+
+function smtpPassword() {
+  const pass = process.env.SMTP_PASS || process.env.GMAIL_PASS || process.env.EMAIL_PASSWORD;
+  if (!pass) return '';
+  return /@gmail\.com$/i.test(smtpUser()) ? cleanSetting(pass).replace(/\s/g, '') : pass;
+}
+
+export function createTransporter() {
+  const user = smtpUser();
+  const pass = smtpPassword();
+  if (!pass) return nodemailer.createTransport({ streamTransport: true, newline: 'unix', buffer: true });
+  const configured = cleanSetting(process.env.SMTP_HOST).toLowerCase();
+  const gmail = /@gmail\.com$/i.test(user) &&
+    (!configured || /^(?:0\.0\.0\.0|localhost|127\.0\.0\.1|smtp\.gmail\.com)(?::\d+)?$/.test(configured) || configured.includes('smtp.gmail.com'));
+  const host = gmail ? 'smtp.gmail.com' : configured || 'smtp.gmail.com';
+  const port = gmail ? 465 : Number(cleanSetting(process.env.SMTP_PORT) || 587);
+  return nodemailer.createTransport({
+    host, port, secure: port === 465, requireTLS: true,
+    connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 15000,
+    auth: { user, pass },
+  });
+}
 
 const accountMail = new Set(['signup-otp', 'google-otp', 'welcome', 'password-reset']);
 
@@ -164,8 +184,7 @@ export const emailService = {
     if (accountMail.has(template) && process.env.RESEND_API_KEY) {
       return sendResend({ to, subject, template, data });
     }
-    const pass = process.env.SMTP_PASS || process.env.GMAIL_PASS || process.env.EMAIL_PASSWORD;
-    const streaming = !pass;
+    const streaming = !smtpPassword();
     if (streaming && process.env.NODE_ENV === 'production' && process.env.EMAIL_ALLOW_STREAM !== '1') {
       throw new Error('SMTP is not configured (production delivery required)');
     }
@@ -178,7 +197,7 @@ export const emailService = {
       if (!bodyText) bodyText = rendered.text || undefined;
     }
     const mailOptions = {
-      from: `"NOEUL 고객센터" <${process.env.EMAIL_FROM || process.env.SMTP_USER || 'noeulenterprises@gmail.com'}>`,
+      from: `"NOEUL 고객센터" <${cleanSetting(process.env.EMAIL_FROM) || smtpUser()}>`,
       to,
       subject,
       ...(bodyHtml ? { html: bodyHtml } : {}),
@@ -206,7 +225,7 @@ export const emailService = {
     const safeMessage = escapeHtml(message || '').replace(/\n/g, '<br/>');
     const subject = `[NOEUL 고객문의 #${escapeHtml(inquiryId || 'NEW')}] ${escapeHtml(categoryTitle)} - ${safeName}님`;
     const htmlContent = `<div style="font-family:'Pretendard',sans-serif;max-width:650px;margin:0 auto;background:#0d0d0e;color:#f4f4f5;padding:32px;border-radius:12px;border:1px solid #232328;"><div style="border-bottom:2px solid #e05638;padding-bottom:16px;margin-bottom:24px;"><h1 style="color:#fff;font-size:20px;margin:0 0 6px;">📩 NOEUL 새로운 고객센터 문의 접수</h1><p style="color:#8e8e93;font-size:13px;margin:0;">접수 일시: ${escapeHtml(timestamp)}</p></div><div style="background:#141416;padding:20px;border-radius:8px;border:1px solid #232328;margin-bottom:24px;"><h2 style="color:#e05638;font-size:15px;margin-top:0;margin-bottom:12px;">고객 정보</h2><table style="width:100%;border-collapse:collapse;font-size:14px;color:#d1d1d6;"><tr><td style="padding:6px 0;color:#8e8e93;width:100px;">성함:</td><td style="padding:6px 0;color:#fff;font-weight:bold;">${safeName}</td></tr><tr><td style="padding:6px 0;color:#8e8e93;">이메일:</td><td style="padding:6px 0;color:#e05638;"><a href="mailto:${safeEmail}" style="color:#e05638;text-decoration:underline;">${safeEmail}</a></td></tr><tr><td style="padding:6px 0;color:#8e8e93;">연락처:</td><td style="padding:6px 0;color:#fff;">${safePhone}</td></tr><tr><td style="padding:6px 0;color:#8e8e93;">문의 유형:</td><td style="padding:6px 0;color:#fff;font-weight:bold;">${escapeHtml(categoryTitle)}</td></tr></table></div><div style="background:#141416;padding:20px;border-radius:8px;border:1px solid #232328;margin-bottom:24px;"><h2 style="color:#fff;font-size:15px;margin-top:0;margin-bottom:12px;">문의 내용</h2><div style="font-size:14px;line-height:1.7;color:#f4f4f5;white-space:pre-wrap;">${safeMessage}</div></div><div style="font-size:12px;color:#68686d;border-top:1px solid #1a1a1e;padding-top:16px;text-align:center;">이 메일은 NOEUL 공식 웹사이트(www.noeul.me) 고객센터 폼에서 자동으로 전달되었습니다.<br/>답장(Reply) 시 고객 이메일(${safeEmail})로 회신하실 수 있습니다.</div></div>`;
-    const mailOptions = { from: `"${safeName} (NOEUL 고객문의)" <${process.env.SMTP_USER || 'noeulenterprises@gmail.com'}>`, to: CS_TARGET_EMAIL, replyTo: email, subject, html: htmlContent };
+    const mailOptions = { from: `"${safeName} (NOEUL 고객문의)" <${smtpUser()}>`, to: CS_TARGET_EMAIL, replyTo: email, subject, html: htmlContent };
     if (!email || !String(email).includes('@')) {
       return { success: false, error: 'MISSING_REPLY_TO' };
     }
