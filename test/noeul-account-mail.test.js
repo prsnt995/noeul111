@@ -1,5 +1,4 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { startChallenge, verifyChallenge } from '../server/services/googleChallenge.js';
 import { emailService, renderTemplate } from '../server/services/emailService.js';
 
 afterEach(() => {
@@ -7,55 +6,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.useRealTimers();
-});
-
-function setup() {
-  const rows = new Map();
-  const db = {
-    from() { return this; },
-    insert(row) { rows.set(row.id_hash, row); return {}; },
-    delete() { return this; },
-    lt() { return this; },
-    eq(_, id) { this.id = id; this.row = rows.get(id); rows.delete(id); return this; },
-    gt(_, time) { this.time = time; return this; },
-    select() { return this; },
-    maybeSingle() {
-      const row = this.row;
-      if (!row || row.expires_at <= this.time) return {};
-
-      return { data: row };
-    },
-  };
-  const send = vi.spyOn(emailService, 'sendMail').mockResolvedValue({ success: true, transport: 'resend' });
-  return { db, rows, send, token: { user: { email: 'signup@example.com' } } };
-}
-
-it('binds a Google code to its browser and consumes it exactly once', async () => {
-  const { db, token, send } = setup();
-  const nonce = await startChallenge(db, token);
-  const code = send.mock.calls[0][0].data.code;
-  expect(code).toMatch(/^\d{6}$/);
-  expect((await verifyChallenge(db, 'other', code)).error).toBe('OTP_EXPIRED');
-  expect((await verifyChallenge(db, nonce, code)).token).toEqual(token);
-  expect((await verifyChallenge(db, nonce, code)).error).toBe('OTP_EXPIRED');
-});
-
-it('rejects expired codes, locks after five errors and revokes failed deliveries', async () => {
-  vi.useFakeTimers();
-  const { db, rows, send, token } = setup();
-  send.mockResolvedValueOnce({ success: false });
-  expect(await startChallenge(db, token)).toBeNull();
-  expect(rows.size).toBe(0);
-  const nonce = await startChallenge(db, token);
-  const code = send.mock.calls[1][0].data.code;
-  const wrong = code === '000000' ? '111111' : '000000';
-  for (let i = 1; i <= 5; i++) {
-    expect((await verifyChallenge(db, nonce, wrong)).error).toBe(i < 5 ? 'OTP_INVALID' : 'OTP_TOO_MANY_ATTEMPTS');
-  }
-  expect((await verifyChallenge(db, nonce, code)).error).toBe('OTP_EXPIRED');
-  const next = await startChallenge(db, token);
-  vi.advanceTimersByTime(600001);
-  expect((await verifyChallenge(db, next, send.mock.calls[2][0].data.code)).error).toBe('OTP_EXPIRED');
 });
 
 it('uses the correct hosted template, passes a per-request URL and handles rejection', async () => {
@@ -68,7 +18,7 @@ it('uses the correct hosted template, passes a per-request URL and handles rejec
   const send = template => emailService.sendMail({ to: 'user@example.com', template, data: { link, code: '012345' } });
   expect((await send('password-reset')).queued).toBe(true);
   await send('welcome');
-  await send('google-otp');
+  await send('signup-otp');
   const bodies = post.mock.calls.map(call => JSON.parse(call[1].body));
   expect(bodies[0].template.variables.RESET_URL).toBe(link);
   expect(bodies[1].template.id).not.toBe(bodies[0].template.id);
@@ -77,7 +27,7 @@ it('uses the correct hosted template, passes a per-request URL and handles rejec
   post.mockResolvedValueOnce({ ok: false });
   expect((await send('signup-otp')).success).toBe(false);
 });
-it('defers Google profile and session creation until verification and welcomes only once', async () => {
+it('signs in directly with Google even when welcome mail fails, without an OTP', async () => {
   const { default: request } = await import('supertest');
   vi.stubEnv('SUPABASE_URL', 'https://example.supabase.co');
   vi.stubEnv('SUPABASE_SECRET_KEY', 'mock');
@@ -86,7 +36,7 @@ it('defers Google profile and session creation until verification and welcomes o
   const states = new Map();
   const profiles = [];
   const sessions = [];
-  const send = vi.spyOn(emailService, 'sendMail').mockResolvedValue({ success: true, transport: 'smtp' });
+  const send = vi.spyOn(emailService, 'sendMail').mockRejectedValue(new Error('mail unavailable'));
   vi.stubGlobal('fetch', async (url, init) => {
     const u = new URL(url);
     const json = data => globalThis.Response.json(data);
@@ -116,14 +66,10 @@ it('defers Google profile and session creation until verification and welcomes o
     const start = await agent.get('/api/v1/auth/google/start').expect(302);
     const callback = new URL(new URL(start.headers.location).searchParams.get('redirect_to'));
     const result = await agent.get(callback.pathname + callback.search + '&code=fake').expect(302);
-    expect(result.headers.location).toBe('/auth?google_otp=1');
-    expect(profiles.length).toBe(first ? 0 : 1);
-    expect(sessions.length).toBe(first ? 0 : 1);
-    const mail = send.mock.calls.at(-1)[0];
-    expect(mail.template).toBe('google-otp');
-    const verified = await agent.post('/api/v1/auth/google/verify').send({ code: mail.data.code }).expect(200);
-    expect(verified.body.created).toBe(first);
-    expect(verified.headers['set-cookie'].join(' ')).toContain('noeul_session=');
+    expect(result.headers.location).toBe(first ? '/account?welcome=1' : '/account');
+    expect(result.headers['set-cookie'].join(' ')).toContain('noeul_session=');
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0].template).toBe('welcome');
   }
   expect(profiles).toHaveLength(1);
   expect(sessions).toHaveLength(2);
@@ -140,7 +86,7 @@ it('uses Gmail TLS for the configured Gmail mailbox and preserves the Google rec
   const { default: nodemailer } = await import('nodemailer');
   const sendMail = vi.fn().mockResolvedValue({ messageId: 'mock' });
   const transport = vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail });
-  await emailService.sendMail({ to: 'customer@example.com', template: 'google-otp', data: { code: '123456' } });
+  await emailService.sendMail({ to: 'customer@example.com', template: 'signup-otp', data: { code: '123456' } });
   expect(transport).toHaveBeenCalledWith(expect.objectContaining({
     host: 'smtp.gmail.com', port: 465, secure: true, requireTLS: true,
     auth: { user: 'sender@gmail.com', pass: 'aaaabbbbccccdddd' },
@@ -148,4 +94,3 @@ it('uses Gmail TLS for the configured Gmail mailbox and preserves the Google rec
   expect(sendMail.mock.calls[0][0].to).toBe('customer@example.com');
   expect(sendMail.mock.calls[0][0].from).toContain('sender@gmail.com');
 });
-

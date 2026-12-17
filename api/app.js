@@ -12,7 +12,6 @@ import { createClient } from '@supabase/supabase-js';
 import { randomBytes, createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import bcrypt from 'bcryptjs';
-import { startChallenge, verifyChallenge } from '../server/services/googleChallenge.js';
 import { emailService } from '../server/services/emailService.js';
 import { notificationService } from '../server/services/notificationService.js';
 import { encryptSessionTokens, decryptSessionTokens } from '../server/lib/sessionCrypto.js';
@@ -320,45 +319,17 @@ app.get('/api/v1/auth/google/callback', authLimiter, async (req, res) => {
       token.user.app_metadata?.provider === 'google';
     if (!googleVerified) return res.redirect('/auth?error=GOOGLE_EMAIL_UNVERIFIED');
 
-    const nonce = await startChallenge(database(), token);
-    if (!nonce) return res.redirect('/auth?error=EMAIL_SEND_FAILED');
-    setCookie(res, 'noeul_google_otp', nonce, 600);
-    res.append('Set-Cookie', 'noeul_oauth=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax');
-    return res.redirect('/auth?google_otp=1');
-  } catch {
-    return res.redirect('/auth?error=AUTH_CALLBACK_FAILED');
-  }
-});
-
-async function welcome(email) {
-  try {
-    const mail = await emailService.sendMail({
-      to: email, subject: 'NOEUL에 오신 것을 환영합니다', template: 'welcome',
-      data: { link: origin + '/account' },
-    });
-    if (!mail.success) console.warn('[welcome] delivery failed');
-  } catch { console.warn('[welcome] delivery unavailable'); }
-}
-
-app.post('/api/v1/auth/google/verify', authLimiter, async (req, res) => {
-  if (!isAllowedOrigin(req.headers.origin)) return error(res, 403, 'CSRF_REJECTED');
-  try {
-    const nonce = parseCookies(req.headers.cookie).noeul_google_otp;
-    const result = await verifyChallenge(database(), nonce, String(req.body?.code || '').trim());
-    if (result.error) return error(res, 400, result.error);
-    const { token } = result;
-    const loginEmail = token.user.email.trim().toLowerCase();
     const { data: rows, error: lookupErr } = await database().from('profiles')
       .select('id,email,auth_provider,disabled').ilike('email', escapeIlike(loginEmail));
     if (lookupErr) throw lookupErr;
     const self = rows.find(r => r.id === token.user.id);
-    if (rows.some(r => r.auth_provider === 'password')) return error(res, 409, 'ACCOUNT_EXISTS_USE_PASSWORD');
-    if (rows.some(r => r.id !== token.user.id)) return error(res, 409, 'ACCOUNT_EXISTS');
-    if (self?.disabled) return error(res, 403, 'ACCOUNT_DISABLED');
+    if (rows.some(r => r.auth_provider === 'password')) return res.redirect('/auth?error=ACCOUNT_EXISTS_USE_PASSWORD');
+    if (rows.some(r => r.id !== token.user.id)) return res.redirect('/auth?error=ACCOUNT_EXISTS');
+    if (self?.disabled) return res.redirect('/auth?error=ACCOUNT_DISABLED');
     const { data: pending, error: pendingErr } = await database().from('pending_signups')
       .select('email').eq('email', loginEmail).gt('otp_expires_at', new Date().toISOString()).maybeSingle();
     if (pendingErr) throw pendingErr;
-    if (pending) return error(res, 409, 'PENDING_EMAIL_SIGNUP');
+    if (pending) return res.redirect('/auth?error=PENDING_EMAIL_SIGNUP');
     if (!self) {
       const { error: insertErr } = await database().from('profiles').insert({
         id: token.user.id, email: loginEmail,
@@ -386,18 +357,27 @@ app.post('/api/v1/auth/google/verify', authLimiter, async (req, res) => {
       sessErr = retry.error;
     }
     if (sessErr) {
-      return error(res, 503, 'SESSION_INSERT_FAILED');
+      return res.redirect('/auth?error=SESSION_INSERT_FAILED');
     }
 
     setCookie(res, cookieName, id);
-    res.append('Set-Cookie', 'noeul_google_otp=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax');
+    res.append('Set-Cookie', 'noeul_oauth=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax');
     if (!self) await welcome(loginEmail);
-    res.json({ success: true, created: !self });
+    return res.redirect(self ? '/account' : '/account?welcome=1');
   } catch {
-    error(res, 503, 'AUTH_CALLBACK_FAILED');
+    return res.redirect('/auth?error=AUTH_CALLBACK_FAILED');
   }
 });
 
+async function welcome(email) {
+  try {
+    const mail = await emailService.sendMail({
+      to: email, subject: 'NOEUL에 오신 것을 환영합니다', template: 'welcome',
+      data: { link: origin + '/account' },
+    });
+    if (!mail.success) console.warn('[welcome] delivery failed');
+  } catch { console.warn('[welcome] delivery unavailable'); }
+}
 
 // Dev-only diagnostics for auth configuration (no secrets).
 if (process.env.NODE_ENV !== 'production') {

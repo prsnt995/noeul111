@@ -94,18 +94,16 @@ export function renderTemplate(template, data = {}) {
         text: [title, intro, d.link, note].join('\n\n'),
       };
     }
-    case 'google-otp':
     case 'signup-otp': {
-      const action = template === 'google-otp' ? 'Google 로그인' : '회원가입';
       const code = escapeHtml(d.code || '');
       const expires = escapeHtml(d.expires || '10분');
       return {
         html: wrap('이메일 인증번호', `
-          <p>NOEUL ${action}을 위한 이메일 인증번호입니다.</p>
+          <p>NOEUL 회원가입을 위한 이메일 인증번호입니다.</p>
           <div style="margin:24px 0;text-align:center;">
             <span style="display:inline-block;font-family:'Courier New',monospace;font-size:34px;font-weight:800;letter-spacing:8px;color:#e05638;">${code}</span>
           </div>
-          <p>위 6자리 인증번호를 ${action} 화면에 입력해주세요. 인증번호는 <strong>${expires}</strong> 동안 유효합니다.</p>
+          <p>위 6자리 인증번호를 회원가입 화면에 입력해주세요. 인증번호는 <strong>${expires}</strong> 동안 유효합니다.</p>
           <p style="font-size:12px;color:#a1a1aa;">본인이 요청하지 않았다면 이 메일을 무시해주세요.</p>`),
         text: `NOEUL 이메일 인증번호\n\n인증번호: ${d.code || ''}\n\n${expires} 동안 유효합니다. 본인이 요청하지 않았다면 이 메일을 무시해주세요.`,
       };
@@ -147,7 +145,7 @@ export function createTransporter() {
   });
 }
 
-const accountMail = new Set(['signup-otp', 'google-otp', 'welcome', 'password-reset']);
+const accountMail = new Set(['signup-otp', 'welcome', 'password-reset']);
 
 async function sendResend({ to, subject, template, data }) {
   const from = process.env.RESEND_FROM || process.env.EMAIL_FROM;
