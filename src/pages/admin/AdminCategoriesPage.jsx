@@ -185,7 +185,7 @@ export function AdminCategoriesPage() {
       await adminApi.put(`/admin/categories/${cat.id}`, { is_active: !cat.is_active });
       showToast(cat.is_active ? '카테고리가 숨김 처리되었습니다.' : '카테고리가 활성화되었습니다.', 'success');
       fetchCategories();
-    } catch (err) {
+    } catch {
       showToast('상태 변경 실패', 'error');
     }
   };
@@ -226,7 +226,7 @@ export function AdminCategoriesPage() {
       try {
         const res = await adminApi.get(`/catalog/products?category=${encodeURIComponent(cat.slug)}&limit=5`);
         if (res.success) setSampleProducts(prev => ({ ...prev, [cat.slug]: res.data || [] }));
-      } catch {}
+      } catch { /* Keep the current UI state if the optional update fails. */ }
     } finally {
       setSampleLoading(prev => ({ ...prev, [cat.id]: false }));
     }

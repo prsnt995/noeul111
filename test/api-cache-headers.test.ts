@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const PUBLIC_CACHE = 'public, max-age=30, s-maxage=60, stale-while-revalidate=120';
 
 describe('API cache headers', () => {
-  let app: any;
+  let app: typeof import('../api/app.js').default;
 
   beforeAll(async () => {
     process.env.SUPABASE_URL = '';

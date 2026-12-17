@@ -1,11 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'wouter';
 import { api } from '../utils/api.js';
-import { useLanguage } from '../context/LanguageContext.jsx';
-import { Sparkles, MapPin, Clock, ArrowRight } from 'lucide-react';
+import { MapPin, Clock, ArrowRight } from 'lucide-react';
 
 export function AboutPage() {
-  const { t } = useLanguage();
   const [story, setStory] = useState('');
   useEffect(() => {
     api.get('/content/about_story').then((res) => {

@@ -9,7 +9,7 @@ const savedKey = process.env.SESSION_KEY;
 
 describe('Wave 1 — Session and token security', () => {
   describe('H2 — AES-GCM provider-token encryption', () => {
-    let crypto: any;
+    let crypto: typeof import('../server/lib/sessionCrypto.js');
     beforeEach(async () => {
       process.env.SESSION_KEY = 'a'.repeat(64);
       const mod = await import(`${fileURLToPath(new URL('../server/lib/sessionCrypto.js', import.meta.url))}?t=${Date.now()}`);

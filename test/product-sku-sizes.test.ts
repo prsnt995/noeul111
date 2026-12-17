@@ -2,14 +2,10 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  getCategoryPrefix,
+import { getCategoryPrefix,
   generateNextSku,
   COMMON_SIZES,
-  DEFAULT_SIZE_STOCK,
-  CATEGORY_PREFIX_MAP,
-  KOREAN_CATEGORY_PREFIX_MAP,
-} from '../src/utils/product.js';
+  DEFAULT_SIZE_STOCK } from '../src/utils/product.js';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
@@ -111,8 +107,8 @@ describe('Feature 3: Default Quantity of 50 for Every Selected Size', () => {
 
   it('simulates toggleSizeSelection: newly added size gets default stock of 50 per color', () => {
     const colors = [{ name_ko: '블랙', hex: '#111' }, { name_ko: '화이트', hex: '#fff' }];
-    const colorKey = (c: any) => c.name_ko;
-    const comboKey = (c: any, sz: string) => `${colorKey(c)}|||${sz}`;
+    const colorKey = (c: { name_ko: string }) => c.name_ko;
+    const comboKey = (c: { name_ko: string }, sz: string) => `${colorKey(c)}|||${sz}`;
 
     const sizes = ['FREE'];
     const variantStock: Record<string, string> = {};
@@ -150,7 +146,7 @@ describe('Feature 3: Default Quantity of 50 for Every Selected Size', () => {
       { color: 'Black', size: 'FREE', stock: 15 },
       { color: 'Black', size: 'M', stock: 0 },
     ];
-    const comboKey = (c: any, sz: string) => `${c.name_ko || c.name_en || c}|||${sz}`;
+    const comboKey = (c: { name_ko?: string; name_en?: string }, sz: string) => `${c.name_ko || c.name_en || c}|||${sz}`;
     const loadedStock: Record<string, string> = {};
     existingVariants.forEach((v) => {
       loadedStock[comboKey({ name_en: v.color }, v.size)] = String(v.stock);

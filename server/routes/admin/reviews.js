@@ -35,7 +35,7 @@ router.patch('/reviews/:id/status', (req, res) => {
 
     query.run('UPDATE reviews SET is_approved = ? WHERE id = ?', is_approved ? 1 : 0, Number(id));
     res.json({ success: true, message: `리뷰가 ${is_approved ? '승인' : '비공개'} 처리되었습니다.` });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '상태 변경 실패' });
   }
 });
@@ -48,7 +48,7 @@ router.patch('/reviews/:id/feature', (req, res) => {
 
     query.run('UPDATE reviews SET is_featured = ? WHERE id = ?', is_featured ? 1 : 0, Number(id));
     res.json({ success: true, message: `리뷰가 메인 추천 ${is_featured ? '등록' : '해제'} 되었습니다.` });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '추천 상태 변경 실패' });
   }
 });
@@ -59,7 +59,7 @@ router.delete('/reviews/:id', (req, res) => {
     const { id } = req.params;
     query.run('DELETE FROM reviews WHERE id = ?', Number(id));
     res.json({ success: true, message: '리뷰가 삭제되었습니다.' });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '리뷰 삭제 실패' });
   }
 });

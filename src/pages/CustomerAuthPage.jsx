@@ -4,20 +4,16 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { formatKoreanPhone } from '../utils/formatters.js';
-import {
-  Mail,
+import { Mail,
   Lock,
   User,
   Phone,
   ArrowRight,
-  Shield,
   Loader2,
   AlertCircle,
   CheckCircle2,
   X,
-  Sparkles,
-  KeyRound
-} from 'lucide-react';
+  KeyRound } from 'lucide-react';
 
 const FRIENDLY_AUTH_ERRORS = {
   GOOGLE_ACCOUNT_USE_GOOGLE: 'This email uses Google login — please Continue with Google above.',
@@ -224,7 +220,7 @@ export function CustomerAuthPage() {
     try {
       const result = await checkEmail(v);
       setEmailStatus(result || null);
-    } catch (err) {
+    } catch {
       setEmailStatus(null);
     } finally {
       setCheckingEmail(false);

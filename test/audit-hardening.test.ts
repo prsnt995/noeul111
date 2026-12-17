@@ -46,8 +46,8 @@ describe('Audit hardening regressions', () => {
     expect(app.includes("app.get('/api/v1/cron/workers'")).toBe(true);
     expect(app.includes('runOutboxBatch')).toBe(true);
     expect(app.includes('runExpiryBatch')).toBe(true);
-    expect(vercel.crons.some((c: any) => c.path === '/api/v1/cron/workers')).toBe(true);
-    expect(vercel.rewrites.some((r: any) => r.source === '/health/(.*)')).toBe(true);
+    expect(vercel.crons.some((c: { path: string }) => c.path === '/api/v1/cron/workers')).toBe(true);
+    expect(vercel.rewrites.some((r: { source: string }) => r.source === '/health/(.*)')).toBe(true);
   });
 
   it('clears the React cart after a confirmed payment', () => {
@@ -111,8 +111,8 @@ describe('Audit hardening regressions', () => {
   it('enables a CSP on API responses and Vercel-served assets', () => {
     expect(app.includes('contentSecurityPolicy: {')).toBe(true);
     expect(app.includes('frameAncestors: ["\'self\'"]')).toBe(true);
-    const globalHeaders = vercel.headers.find((h: any) => h.source === '/(.*)').headers;
-    expect(globalHeaders.some((h: any) => h.key === 'Content-Security-Policy')).toBe(true);
+    const globalHeaders = vercel.headers.find((h: { source: string }) => h.source === '/(.*)').headers;
+    expect(globalHeaders.some((h: { key: string }) => h.key === 'Content-Security-Policy')).toBe(true);
   });
 
   it('keeps the two DB staff roles aligned between UI and API', () => {

@@ -1,14 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'wouter';
 import { api } from '../../utils/api.js';
-import { useLanguage } from '../../context/LanguageContext.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { Star, Plus, X, MessageSquare } from 'lucide-react';
 import { getOptimizedImageUrl } from '../../utils/imageHelper.js';
 
 export function ProductReviews({ productId }) {
-  const { lang, t } = useLanguage();
   const { isLoggedIn } = useAuth();
   const { showToast } = useToast();
   const [reviews, setReviews] = useState([]);

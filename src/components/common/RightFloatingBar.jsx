@@ -270,6 +270,9 @@ export function RightFloatingBar({ onOpenSearch }) {
       </a>
 
       <style>{`
+        @media (max-width: 1199px), (max-height: 560px) {
+          .korean-floating-bar, .korean-floating-kakao { display: none !important; }
+        }
         .korean-floating-kakao:hover {
           transform: scale(1.1) translateY(-2px) !important;
           box-shadow: 0 10px 24px rgba(254, 229, 0, 0.45) !important;

@@ -250,7 +250,7 @@ router.patch('/products/:id/status', (req, res) => {
     const nextStatus = status || (prod.status === 'active' ? 'hidden' : 'active');
     query.run('UPDATE products SET status = ? WHERE id = ?', nextStatus, Number(id));
     res.json({ success: true, message: `상품 상태가 ${nextStatus === 'active' ? '공개(Active)' : '비공개(Hidden)'}로 변경되었습니다.`, status: nextStatus });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '상태 변경 실패' });
   }
 });
@@ -275,7 +275,7 @@ router.patch('/products/:id/stock', (req, res) => {
 
     query.run('UPDATE products SET stock = ? WHERE id = ?', calculatedStock, Number(id));
     res.json({ success: true, message: '재고가 변경되었습니다.', stock: calculatedStock });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '재고 변경 실패' });
   }
 });

@@ -144,7 +144,7 @@ router.patch('/builder/sections/:id/toggle', (req, res) => {
     const newActive = existing.is_active ? 0 : 1;
     query.run('UPDATE homepage_sections SET is_active = ? WHERE id = ?', newActive, Number(id));
     res.json({ success: true, is_active: Boolean(newActive), message: `섹션이 ${newActive ? '활성화' : '숨김'} 처리되었습니다.` });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '상태 변경 실패' });
   }
 });
@@ -155,7 +155,7 @@ router.delete('/builder/sections/:id', (req, res) => {
     const { id } = req.params;
     query.run('DELETE FROM homepage_sections WHERE id = ?', Number(id));
     res.json({ success: true, message: '섹션이 삭제되었습니다.' });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '섹션 삭제 실패' });
   }
 });

@@ -6,7 +6,7 @@ import { ArrowLeft } from 'lucide-react';
 import { safeHttpUrl, getOptimizedImageUrl } from '../utils/imageHelper.js';
 
 export function CustomPageView() {
-  const [match, params] = useRoute('/p/:slug');
+  const [, params] = useRoute('/p/:slug');
   const slug = params?.slug;
   const [page, setPage] = useState(null);
   const [loading, setLoading] = useState(true);

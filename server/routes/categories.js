@@ -33,7 +33,7 @@ router.get('/:slug', (req, res) => {
     }
 
     res.json({ success: true, data: category });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '카테고리 상세 조회 실패' });
   }
 });

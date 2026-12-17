@@ -8,14 +8,13 @@ const read = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
 
 describe('Wave 0 — Critical path restores', () => {
   describe('C1 — api wrappers forward caller options (Idempotency-Key)', () => {
-    let api: any;
-    let seen: any;
+    let api: typeof import('../src/utils/api.js').api;
+    let seen: { url: string; init: NonNullable<Parameters<typeof globalThis.fetch>[1]> & { headers: Record<string, string> } };
     beforeEach(async () => {
       vi.resetModules();
-      seen = null;
-      (globalThis as any).fetch = async (url: string, init: any) => {
-        seen = { url, init };
-        return { ok: true, json: async () => ({ success: true }) };
+      globalThis.fetch = async (url, init = {}) => {
+        seen = { url: String(url), init: { ...init, headers: init.headers as Record<string, string> } };
+        return Response.json({ success: true });
       };
       ({ api } = await import(fileURLToPath(new URL('../src/utils/api.js', import.meta.url))));
     });
@@ -66,7 +65,7 @@ describe('Wave 0 — Critical path restores', () => {
         expect(isStaffRole(role)).toBe(true);
       }
       for (const role of ['customer', '', null, undefined, 'ADMIN', 'root', 'order_manager', 'editor']) {
-        expect(isStaffRole(role as any)).toBe(false);
+        expect(isStaffRole(role)).toBe(false);
       }
     });
 

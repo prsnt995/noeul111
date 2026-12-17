@@ -4,7 +4,7 @@ import { PageHeader, ErrorBanner, Empty, ConfirmModal } from '../../components/a
 import { adminApi } from '../../utils/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { HomeBlocks } from '../../components/home/HomeBlocks.jsx';
-import { newBlock, normalizeBlocks, blockSummary, groupBannerRows, moveBlock, applyPreset, validateLayout } from '../../utils/homeLayout.js';
+import { newBlock, normalizeBlocks, blockSummary, moveBlock, applyPreset, validateLayout } from '../../utils/homeLayout.js';
 import { Plus, Trash2, Copy, ChevronUp, ChevronDown, Eye, EyeOff, GripVertical, Save, Upload, RotateCcw, X, Monitor, Smartphone, Package, ImageIcon } from 'lucide-react';
 import ProductPickerModal from '../../components/admin/home/ProductPickerModal.jsx';
 import { MediaPickerModal } from '../../components/common/MediaPickerModal.jsx';
@@ -45,7 +45,6 @@ export function AdminHomePage() {
   const [pickerBlockId, setPickerBlockId] = useState(null);
   const [mediaTarget, setMediaTarget] = useState(null);
 
-  const markDirty = useCallback(() => setDirty(true), []);
   const applyBlocks = useCallback((next) => {
     setHistory(h => [...h, blocks]);
     setFuture([]);
@@ -166,7 +165,7 @@ export function AdminHomePage() {
 
   const handleDragStart = (e, index) => {
     setDragIndex(index);
-    try { e.dataTransfer.setData('text/plain', String(index)); } catch {}
+    try { e.dataTransfer.setData('text/plain', String(index)); } catch { /* Some browsers restrict drag data. */ }
   };
   const handleDragOver = (e, index) => {
     e.preventDefault();
@@ -531,7 +530,7 @@ export function AdminHomePage() {
   );
 }
 
-function BlockEditor({ block, categories, banners, storefrontData, ctx, onChange, onPickProducts, onPickImage }) {
+function BlockEditor({ block, categories, banners, storefrontData, onChange, onPickProducts, onPickImage }) {
   const catOptions = categories || [];
   const bannerOptions = banners || [];
   switch (block.type) {

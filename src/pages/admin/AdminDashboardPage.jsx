@@ -10,19 +10,16 @@ import { sourceLabel } from '../../utils/orderSources.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useAdminPolling } from '../../hooks/useAdminPolling.js';
 import { DashboardSkeleton } from '../../components/admin/AdminSkeleton.jsx';
-import {
-  DollarSign,
+import { DollarSign,
   ShoppingBag,
   TrendingUp,
   AlertTriangle,
-  ArrowRight,
   Plus,
   CheckCircle,
   Clock,
   FileSpreadsheet,
   RefreshCw,
-  ShieldAlert,
-} from 'lucide-react';
+  ShieldAlert } from 'lucide-react';
 
 export function AdminDashboardPage() {
   const [data, setData] = useState(null);

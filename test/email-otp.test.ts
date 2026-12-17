@@ -99,7 +99,7 @@ describe('Email OTP signup — frontend wiring', () => {
 });
 
 describe('Email OTP signup — fail-closed without Supabase', () => {
-  let app: any;
+  let app: typeof import('../api/app.js').default;
   beforeAll(async () => {
     process.env.SUPABASE_URL = '';
     process.env.SUPABASE_SECRET_KEY = '';

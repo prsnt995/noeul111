@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'wouter';
 import { business as verifiedBusiness } from '../../config/business.js';
 import { api } from '../../utils/api.js';
-import { useLanguage } from '../../context/LanguageContext.jsx';
 import { ChevronDown, Phone, Mail, Clock, ExternalLink, ShieldCheck } from 'lucide-react';
 
 function InstagramIcon({ size = 13, color = '#ffffff' }) {
@@ -39,7 +38,6 @@ function EmailIcon({ size = 12, color = 'currentColor' }) {
 }
 
 export function Footer() {
-  const { lang } = useLanguage();
   const [biz, setBiz] = useState(() => ({ ...verifiedBusiness }));
   useEffect(() => {
     let cancelled = false;

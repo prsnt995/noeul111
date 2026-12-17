@@ -3,21 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as XLSX from 'xlsx';
-import {
-  EXPENSE_CATEGORIES,
-  PAYMENT_METHODS,
-  ORDER_DATE_PERIODS,
+import { EXPENSE_CATEGORIES,
   toKstDateString,
-  toKstDateTimeString,
   isOrderInPeriod,
-  calculateBusinessMetrics,
-  getExpenseCategoryLabel,
-  getPaymentMethodLabel,
-} from '../src/utils/businessAccounting.js';
-import {
-  generateBusinessExcelWorkbook,
-  parseExpensesFromExcel,
-} from '../src/utils/businessExcel.js';
+  calculateBusinessMetrics } from '../src/utils/businessAccounting.js';
+import { generateBusinessExcelWorkbook } from '../src/utils/businessExcel.js';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
@@ -91,7 +81,7 @@ describe('Business Management System (경영 관리) — Core Scenarios A~K', ()
     // Inspect T-shirt sheet: should only contain the 4 T-shirts
     const tsheet = XLSX.utils.sheet_to_json(wb.Sheets['티셔츠']);
     expect(tsheet).toHaveLength(1);
-    const trow = tsheet[0] as Record<string, any>;
+    const trow = tsheet[0] as Record<string, unknown>;
     expect(trow['상품명']).toBe('베이직 오버핏 반팔 티셔츠');
     expect(trow['수량']).toBe(4);
     expect(trow['주문번호']).toBe('NOEUL-1001');
@@ -99,7 +89,7 @@ describe('Business Management System (경영 관리) — Core Scenarios A~K', ()
     // Inspect Shirt sheet: should only contain the 3 Shirts
     const ssheet = XLSX.utils.sheet_to_json(wb.Sheets['셔츠']);
     expect(ssheet).toHaveLength(1);
-    const srow = ssheet[0] as Record<string, any>;
+    const srow = ssheet[0] as Record<string, unknown>;
     expect(srow['상품명']).toBe('클래식 옥스포드 셔츠');
     expect(srow['수량']).toBe(3);
     expect(srow['주문번호']).toBe('NOEUL-1001');
@@ -107,7 +97,7 @@ describe('Business Management System (경영 관리) — Core Scenarios A~K', ()
     // Inspect Pants sheet: should only contain the 3 Pants
     const psheet = XLSX.utils.sheet_to_json(wb.Sheets['팬츠']);
     expect(psheet).toHaveLength(1);
-    const prow = psheet[0] as Record<string, any>;
+    const prow = psheet[0] as Record<string, unknown>;
     expect(prow['상품명']).toBe('와이드 슬랙스 팬츠');
     expect(prow['수량']).toBe(3);
     expect(prow['사이즈']).toBe('FREE');
@@ -178,7 +168,7 @@ describe('Business Management System (경영 관리) — Core Scenarios A~K', ()
     expect(wb.SheetNames).toContain('신규 한복 콜라보');
     const hanbokSheet = XLSX.utils.sheet_to_json(wb.Sheets['신규 한복 콜라보']);
     expect(hanbokSheet).toHaveLength(1);
-    expect((hanbokSheet[0] as any)['상품명']).toBe('모던 생활한복 두루마기');
+    expect((hanbokSheet[0] as Record<string, unknown>)['상품명']).toBe('모던 생활한복 두루마기');
   });
 
   // Scenario H: Expense management CRUD and category separation
@@ -303,7 +293,7 @@ describe('Business Management System (경영 관리) — Core Scenarios A~K', ()
       categories,
     });
 
-    const pnlSheet = XLSX.utils.sheet_to_json(wb.Sheets['손익 계산서'], { header: 1 }) as any[][];
+    const pnlSheet = XLSX.utils.sheet_to_json(wb.Sheets['손익 계산서'], { header: 1 }) as unknown[][];
     expect(pnlSheet.length).toBeGreaterThan(10);
     // Verify Gross Revenue row contains 181,000
     const grossRow = pnlSheet.find((r) => String(r[0]).includes('총 매출액'));

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AdminLayout } from '../../components/admin/AdminLayout.jsx';
 import {
   PageHeader,
@@ -71,7 +71,6 @@ export function AdminAuditPage() {
 
   const actions = allActions;
   const filtered = logs;
-  const pageRows = logs;
 
   const columns = [
     {

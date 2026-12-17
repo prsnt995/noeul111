@@ -36,7 +36,7 @@ router.get('/coupons/validate', (req, res) => {
     if (coupon.max_discount_amount && discount > coupon.max_discount_amount) discount = coupon.max_discount_amount;
     discount = Math.min(subtotal, discount);
     res.json({ success: true, data: { code: coupon.code, discount } });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '쿠폰 확인 실패' });
   }
 });
@@ -108,7 +108,7 @@ router.delete('/coupons/:id', (req, res) => {
     const { id } = req.params;
     query.run('DELETE FROM coupons WHERE id = ?', Number(id));
     res.json({ success: true, message: '쿠폰이 삭제되었습니다.' });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '쿠폰 삭제 실패' });
   }
 });

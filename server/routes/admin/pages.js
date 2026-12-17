@@ -82,7 +82,7 @@ router.delete('/pages/:id', (req, res) => {
     const { id } = req.params;
     query.run('DELETE FROM pages WHERE id = ?', Number(id));
     res.json({ success: true, message: '페이지가 삭제되었습니다.' });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '페이지 삭제 실패' });
   }
 });

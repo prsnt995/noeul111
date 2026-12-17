@@ -8,20 +8,14 @@ import { useCart } from '../context/CartContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { api } from '../utils/api.js';
 import { formatKoreanPhone, getCustomerStatus, CUSTOMER_ORDER_STEPS, customerStepIndex, isTerminalOrderStatus } from '../utils/formatters.js';
-import {
-  Package,
+import { Package,
   Heart,
   User,
   LogOut,
   Truck,
-  ExternalLink,
-  CheckCircle2,
-  Clock,
   MapPin,
-  Tag,
   Gift,
-  Coins,
-} from 'lucide-react';
+  Coins } from 'lucide-react';
 
 
 export function CustomerAccountPage() {

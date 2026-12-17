@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { X, Search } from 'lucide-react';
 
-export default function ProductPickerModal({ block, categories, storefrontData, onClose, onSave }) {
+export default function ProductPickerModal({ block, storefrontData, onClose, onSave }) {
   const flatten = (data) => {
     const out = []; const seen = new Set();
     for (const c of (data?.categories || [])) for (const p of (c.products || [])) {

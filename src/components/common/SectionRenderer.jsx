@@ -4,7 +4,7 @@ import { useLanguage } from '../../context/LanguageContext.jsx';
 import { ProductCard } from './ProductCard.jsx';
 import { api } from '../../utils/api.js';
 import { safeHttpUrl, getOptimizedImageUrl, getSrcSet } from '../../utils/imageHelper.js';
-import { ArrowRight, Truck, ShieldCheck, RefreshCw, Sparkles, Tag, Camera, ChevronRight } from 'lucide-react';
+import { ArrowRight, Tag, ChevronRight } from 'lucide-react';
 
 export function SectionRenderer({ section }) {
   const { t } = useLanguage();

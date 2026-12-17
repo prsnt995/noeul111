@@ -1,15 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Link } from 'wouter';
-import { api } from '../../utils/api.js';
 import { business } from '../../config/business.js';
 
 export function CommercePolicyNotice() {
-  const [shipping, setShipping] = useState(null);
-  useEffect(() => {
-    let active = true;
-    api.get('/store/settings/public').then(r => { if (active && r.success) setShipping(r.data?.shipping_policy); }).catch(() => {});
-    return () => { active = false; };
-  }, []);
   return <div className="commerce-policy-notice" style={{ lineHeight: 1.8, fontSize: 14 }}>
     {business.courier && <p><strong>배송업체</strong> · {business.courier}</p>}
     <p><strong>배송</strong> · 전 상품 무료배송 혜택을 제공합니다. (양말은 1~2켤레 구매 시 배송비가 부과되며, 3켤레 이상 구매 시 무료배송) 별도 공급일 약정이 없는 선결제 주문은 결제일부터 3영업일 이내 공급에 필요한 조치를 합니다. <Link href="/shipping">배송 안내</Link></p>

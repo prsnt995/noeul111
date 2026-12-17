@@ -120,7 +120,7 @@ export function AdminCustomersPage() {
         }
         setSelectedCustomer(normalized);
       }
-    } catch (err) {
+    } catch {
       showToast('고객 상세 정보를 불러오지 못했습니다.', 'error');
     } finally {
       setDetailLoading(false);

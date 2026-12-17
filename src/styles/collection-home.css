@@ -215,3 +215,6 @@
     transition: none;
   }
 }
+
+.nc-home .nc-preview {margin: 12px 0; font-size: 14px; line-height: 1.6;}
+.nc-home .nc-name {overflow-wrap: anywhere;}

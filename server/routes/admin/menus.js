@@ -82,7 +82,7 @@ router.patch('/menus/reorder', (req, res) => {
 
     const rows = query.all('SELECT * FROM menu_items ORDER BY sort_order ASC');
     res.json({ success: true, message: '메뉴 순서가 변경되었습니다.', data: rows });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '메뉴 순서 변경 실패' });
   }
 });
@@ -93,7 +93,7 @@ router.delete('/menus/:id', (req, res) => {
     const { id } = req.params;
     query.run('DELETE FROM menu_items WHERE id = ?', Number(id));
     res.json({ success: true, message: '메뉴가 삭제되었습니다.' });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '메뉴 삭제 실패' });
   }
 });

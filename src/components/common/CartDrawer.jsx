@@ -17,7 +17,6 @@ export function CartDrawer() {
     totalAmount,
     freeShippingRemaining,
     freeShippingProgress,
-    freeShippingThreshold,
     updateQuantity,
     removeFromCart,
   } = useCart();

@@ -88,7 +88,7 @@ export function AdminMediaPage() {
       setIsModalOpen(false);
       setFormData({ name: '', url: '', tags: '' });
       fetchMedia();
-    } catch (err) {
+    } catch {
       showToast('미디어 등록 실패', 'error');
     }
   };

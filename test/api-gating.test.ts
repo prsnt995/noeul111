@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, beforeAll } from 'vitest';
 import request from 'supertest';
 import { fileURLToPath } from 'node:url';
 
@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 // loads (dotenv never overrides existing vars), so every database-backed
 // path must 503 while auth-gated paths 401 — both without network access.
 describe('Phase 1-4 — Auth gating and fail-closed behavior', () => {
-  let app: any;
+  let app: typeof import('../api/app.js').default;
   beforeAll(async () => {
     process.env.SUPABASE_URL = '';
     process.env.SUPABASE_SECRET_KEY = '';

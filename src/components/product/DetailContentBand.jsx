@@ -1,6 +1,5 @@
 import { DetailPoster } from './DetailPoster.jsx';
 import React, { useState } from 'react';
-import { useLanguage } from '../../context/LanguageContext.jsx';
 import { getOptimizedImageUrl, safeHttpUrl } from '../../utils/imageHelper.js';
 
 /**
@@ -10,7 +9,6 @@ import { getOptimizedImageUrl, safeHttpUrl } from '../../utils/imageHelper.js';
  */
 export function DetailContentBand({ blocks: initialBlocks = [] }) {
   let blocks = initialBlocks;
-  const { lang } = useLanguage();
   let parsed = blocks;
   if (typeof parsed === 'string') { try { parsed = JSON.parse(parsed); } catch { parsed = []; } }
   if (!Array.isArray(parsed) || parsed.length === 0) return null;

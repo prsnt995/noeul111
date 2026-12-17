@@ -16,7 +16,7 @@ import {
   downscaleImage,
   uploadErrorText,
 } from '../../utils/upload.js';
-import { Upload, X, Image as ImageIcon, Star, ArrowLeft, ArrowRight, Plus, Loader2 } from 'lucide-react';
+import { Upload, X, ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';
 
 function normalizeImages(images) {
   return (images || []).map(item => {

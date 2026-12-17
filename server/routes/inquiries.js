@@ -53,7 +53,7 @@ router.get('/admin/inquiries', verifyAdmin, (req, res) => {
   try {
     const rows = query.all('SELECT * FROM customer_inquiries ORDER BY id DESC');
     res.json({ success: true, data: rows });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '문의 목록 조회 실패' });
   }
 });
@@ -71,7 +71,7 @@ router.patch('/admin/inquiries/:id', verifyAdmin, (req, res) => {
     }
     query.run('UPDATE customer_inquiries SET status = ? WHERE id = ?', status, id);
     res.json({ success: true, message: '상태가 업데이트되었습니다.' });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '상태 업데이트 실패' });
   }
 });

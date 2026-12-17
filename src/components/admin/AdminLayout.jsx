@@ -115,7 +115,7 @@ export function AdminLayout({ children, activePage, crumbs }) {
   }, [loading, isAdmin, location, setLocation]);
 
   useEffect(() => {
-    try { localStorage.setItem('noeul:admin:nav', collapsed ? 'collapsed' : 'open'); } catch {}
+    try { localStorage.setItem('noeul:admin:nav', collapsed ? 'collapsed' : 'open'); } catch { /* Navigation state is optional when storage is blocked. */ }
   }, [collapsed]);
 
   // Global Cmd+K

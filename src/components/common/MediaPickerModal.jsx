@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { api, adminApi } from '../../utils/api.js';
+import { adminApi } from '../../utils/api.js';
 import { useToast } from '../../context/ToastContext.jsx';
-import { Search, Plus, Check, X, Image as ImageIcon, Copy, Upload, Loader2 } from 'lucide-react';
+import { Search, Plus, X, Image as ImageIcon, Upload, Loader2 } from 'lucide-react';
 import { uploadImages, uploadErrorText } from '../../utils/uploadClient.js';
 
 export function MediaPickerModal({ isOpen, onClose, onSelect }) {
@@ -68,7 +68,7 @@ export function MediaPickerModal({ isOpen, onClose, onSelect }) {
       setNewTags('');
       setIsAdding(false);
       fetchMedia();
-    } catch (err) {
+    } catch {
       showToast('미디어 등록 실패', 'error');
     }
   };

@@ -4,7 +4,6 @@ import { sanitizeDetailBlocks, assembleDetailBlock } from '../src/utils/detailBl
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import multer from 'multer';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   normalizeOrderSource,
   isValidOrderSource,
@@ -2417,7 +2416,7 @@ export function registerAdminRoutes(app, ctx) {
           }
           spendByCampaign = Object.values(byCampaign);
         }
-      } catch (spendErr) {
+      } catch {
         // ad_spend_daily table may not exist yet — ignore
       }
 
@@ -2730,7 +2729,6 @@ export function registerAdminRoutes(app, ctx) {
     } catch { error(res, 503, 'REVIEWS_UNAVAILABLE'); }
   });
   // ---------- Media library (content 'media' doc) + uploads ----------
-  const __adminDirname = path.dirname(fileURLToPath(import.meta.url));
   const MIME_TO_EXT = { 'image/jpeg': '.jpg', 'image/jpg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'image/avif': '.avif' };
   // Per-file validation happens in the handler (per-file results) — multer
   // enforces the shared 8 MB DoS guard (see src/config/upload.js) plus the request cap.
@@ -2835,7 +2833,7 @@ export function registerAdminRoutes(app, ctx) {
           const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } });
           await sb.storage.createBucket(bucket, { public: true, fileSizeLimit: String(UPLOAD_MAX_FILE_BYTES) }).catch(() => {});
           supabaseStorage = sb;
-        } catch {}
+        } catch { /* Continue with the configured storage fallback if Supabase is unavailable. */ }
       }
       if (!supabaseStorage) {
         // Production requires Supabase Storage. In dev, fall back to the local

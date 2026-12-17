@@ -7,7 +7,6 @@ const CartContext = createContext();
 
 const STORAGE_KEY = 'noeul_cart';
 const BUYNOW_KEY = 'noeul_buynow';
-const STORAGE_VERSION = 2;
 
 const DEFAULT_SHIPPING_POLICY = { threshold: 0, fee: 0, socks_fee: 3000, socks_free_pairs: 3 };
 

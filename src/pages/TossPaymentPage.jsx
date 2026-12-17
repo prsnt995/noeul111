@@ -245,9 +245,9 @@ export function TossPaymentSuccessPage() {
           // Clear the React cart too, not just localStorage: otherwise the header
           // badge and cart page keep showing items already bought.
           clearCartRef.current();
-          try { localStorage.removeItem('noeul_cart'); } catch {}
+          try { localStorage.removeItem('noeul_cart'); } catch { /* Storage may be unavailable after payment. */ }
         }
-        try { sessionStorage.removeItem('noeul_checkout_mode'); } catch {}
+        try { sessionStorage.removeItem('noeul_checkout_mode'); } catch { /* Storage may be unavailable after payment. */ }
         finish('paid', orderId);
       } else if (last?.status && ['canceled', 'cancelled', 'aborted', 'expired', 'failed'].includes(last.status)) {
         finish('failed', orderId);

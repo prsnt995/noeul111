@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AdminLayout } from '../../components/admin/AdminLayout.jsx';
-import { PageHeader, DataTable, ErrorBanner, ConfirmModal, Pagination } from '../../components/admin/ui/index.js';
+import { PageHeader, ErrorBanner, ConfirmModal, Pagination } from '../../components/admin/ui/index.js';
 import { adminApi } from '../../utils/api.js';
 import { formatKRW } from '../../utils/formatters.js';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -14,32 +14,20 @@ import {
   getPaymentMethodLabel,
   calculateBusinessMetrics,
 } from '../../utils/businessAccounting.js';
-import {
-  FileSpreadsheet,
-  Download,
+import { FileSpreadsheet,
   Upload,
   Plus,
   RefreshCw,
   Search,
-  Filter,
   DollarSign,
   TrendingUp,
   Package,
   Truck,
   CreditCard,
-  AlertTriangle,
   Calendar,
-  CheckCircle2,
-  Clock,
-  Layers,
   Edit,
-  Trash2,
   X,
-  Check,
-  Building2,
-  User,
-  ShoppingBag,
-} from 'lucide-react';
+  ShoppingBag } from 'lucide-react';
 
 export function AdminBusinessPage() {
   const { showToast } = useToast();

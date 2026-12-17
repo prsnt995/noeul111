@@ -112,7 +112,7 @@ router.put('/users/staff/:id', requireSuperAdmin, async (req, res) => {
 
     const updated = query.get('SELECT id, email, name, phone, role, updated_at FROM users WHERE id = ?', Number(id));
     res.json({ success: true, message: '관리자 정보가 수정되었습니다.', data: updated });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '관리자 정보 수정 실패' });
   }
 });
@@ -142,7 +142,7 @@ router.delete('/users/staff/:id', requireSuperAdmin, (req, res) => {
 
     query.run('DELETE FROM users WHERE id = ?', Number(id));
     res.json({ success: true, message: '관리자 계정이 삭제되었습니다.' });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '삭제 실패' });
   }
 });

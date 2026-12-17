@@ -23,7 +23,7 @@ export function CartPage() {
     setAppliedCoupon,
   } = useCart();
 
-  const { lang, t, formatKRW } = useLanguage();
+  const { t, formatKRW } = useLanguage();
   const { showToast } = useToast();
   const [, setLocation] = useLocation();
 
@@ -149,7 +149,7 @@ export function CartPage() {
                         <Link href={`/product/${item.product_id}`} style={{ fontWeight: 600, fontSize: '1rem' }}>
                           {item.name_ko || item.name || item.name_en}
                         </Link>
-                        <button onClick={() => removeFromCart(item.id)} style={{ color: 'var(--text-muted)' }}>
+                        <button type="button" aria-label={t('cart.remove') + ' · ' + (item.name_ko || item.name || item.name_en)} onClick={() => removeFromCart(item.id)} style={{ color: 'var(--text-muted)' }}>
                           <Trash2 size={16} />
                         </button>
                       </div>
@@ -167,8 +167,10 @@ export function CartPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--border-light)', borderRadius: '4px' }}>
                         <button
+                          type="button"
+                          aria-label={t('cart.decrease') + ' · ' + (item.name_ko || item.name || item.name_en)}
                           onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                          style={{ padding: '6px 10px', color: 'var(--text-secondary)' }}
+                          style={{ padding: '10px', color: 'var(--text-secondary)' }}
                         >
                           <Minus size={14} />
                         </button>
@@ -176,8 +178,10 @@ export function CartPage() {
                           {item.quantity}
                         </span>
                         <button
+                          type="button"
+                          aria-label={t('cart.increase') + ' · ' + (item.name_ko || item.name || item.name_en)}
                           onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                          style={{ padding: '6px 10px', color: 'var(--text-secondary)' }}
+                          style={{ padding: '10px', color: 'var(--text-secondary)' }}
                         >
                           <Plus size={14} />
                         </button>
@@ -215,7 +219,7 @@ export function CartPage() {
                   type="text"
                   value={couponCode}
                   onChange={(e) => setCouponCode(e.target.value)}
-                  placeholder="쿠폰 코드 입력"
+                  aria-label="쿠폰 코드 입력" placeholder="쿠폰 코드 입력"
                   className="form-input"
                   style={{ paddingLeft: '36px', textTransform: 'uppercase' }}
                 />

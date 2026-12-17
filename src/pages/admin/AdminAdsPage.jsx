@@ -1,15 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { AdminLayout } from '../../components/admin/AdminLayout.jsx';
-import {
-  PageHeader,
+import { PageHeader,
   DataTable,
-  ErrorBanner,
-  Empty,
-} from '../../components/admin/ui/index.js';
+  ErrorBanner } from '../../components/admin/ui/index.js';
 import { adminApi } from '../../utils/api.js';
 import { formatKRW } from '../../utils/formatters.js';
 import { useToast } from '../../context/ToastContext.jsx';
-import { BarChart3, Download, Search, AlertTriangle, TrendingUp, DollarSign } from 'lucide-react';
+import { Download, Search, AlertTriangle, TrendingUp, DollarSign } from 'lucide-react';
 
 export function AdminAdsPage() {
   const { showToast } = useToast();

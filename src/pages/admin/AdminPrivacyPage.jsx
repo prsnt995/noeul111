@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AdminLayout } from '../../components/admin/AdminLayout.jsx';
 import {
   PageHeader,
@@ -94,7 +94,6 @@ export function AdminPrivacyPage() {
     }
   };
 
-  const filtered = requests;
   const pageRows = requests;
 
   const columns = [

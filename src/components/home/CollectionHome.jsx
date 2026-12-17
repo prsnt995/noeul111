@@ -12,23 +12,47 @@ function CollectionItem({ item, product, english }) {
   const { toggleWishlist, isWishlisted } = useWishlist();
   const dialog = useRef(null);
   const saved = product && isWishlisted(product.id);
-  const name = english ? item.en : item.ko;
+  const name = english ? item.en : product?.name_ko || item.ko;
+  const media = product?.media?.find(
+    (image) => image.published !== false && image.color && image.url,
+  );
+  const color =
+    product?.colors?.find((c) => [c.name, c.name_ko, c.name_en].includes(media?.color)) ||
+    product?.colors?.[0];
+  const shade = media?.color || color?.name_ko || color?.name_en || item.shade;
+  const variant = product?.variants?.find(
+    (v) => v.active !== false && v.color === shade && v.stock > (v.reserved || 0),
+  );
+  const href =
+    product &&
+    '/product/' +
+      (product.slug || product.id) +
+      (variant ? '?variant=' + encodeURIComponent(variant.id) : '');
   const content = (
     <>
       <span className="nc-photo">
-        <img loading="lazy" src={photo(item.image)} alt="" />
+        <img
+          loading="lazy"
+          src={media?.url || photo(item.image)}
+          alt=""
+          onError={(event) => {
+            const img = event.currentTarget;
+            if (img.getAttribute('src') !== photo(item.image)) img.src = photo(item.image);
+          }}
+        />
       </span>
       <span className="nc-name">{name}</span>
       <span className="nc-shade">
-        <i style={{ backgroundColor: item.hex }} />
-        {item.shade}
+        <i style={{ backgroundColor: color?.hex || item.hex }} />
+        {shade}
+        {item.box && !product && (english ? ' · Preview' : ' · 미리보기')}
       </span>
     </>
   );
   return (
     <article>
       {product ? (
-        <Link className="nc-item" href={'/product/' + (product.slug || product.id)}>
+        <Link className="nc-item" href={href}>
           {content}
         </Link>
       ) : (
@@ -57,13 +81,26 @@ function CollectionItem({ item, product, english }) {
           </button>
           <img src={photo(item.box || item.image)} alt={name} />
           <h3>{name}</h3>
+          {item.box && (
+            <p className="nc-preview">
+              {english
+                ? 'Preview only. This set is not available to order.'
+                : '미리보기 상품으로 현재 이 세트는 구매할 수 없습니다.'}
+            </p>
+          )}
           <Link
             className="nc-more"
             href={
               item.box ? '/shop?category=socks' : '/shop?search=' + encodeURIComponent(item.query)
             }
           >
-            {english ? 'Browse store' : '스토어에서 보기'}
+            {item.box
+              ? english
+                ? 'Browse other socks'
+                : '다른 양말 보기'
+              : english
+                ? 'Browse store'
+                : '스토어에서 보기'}
           </Link>
         </dialog>
       )}
@@ -75,7 +112,7 @@ function CollectionRow({ group, catalog, english }) {
   const [expanded, setExpanded] = useState(false);
   const items = group.items
     .map((item) => ({ item, product: catalog.get(item.sku) }))
-    .filter(({ item, product }) => !catalog.size || !item.sku || product);
+    .filter(({ item, product }) => !catalog.size || item.box || product);
   const title = group.title;
   if (!items.length) return null;
   return (
@@ -129,10 +166,14 @@ export function CollectionHome({ categories }) {
   for (const category of categories || []) {
     for (const p of category.products || []) {
       if (p.sku) catalog.set(String(p.sku).trim().toUpperCase(), p);
+      if (category.slug === 'socks') {
+        const match = (p.name_ko || '').match(/크리스마스.*양말.*세트\s*([AB])(?:\s|$)/i);
+        if (match) catalog.set('XMAS-SET-' + match[1].toUpperCase(), p);
+      }
     }
   }
   const groups = collections.filter(
-    (group) => !catalog.size || group.items.some((item) => !item.sku || catalog.has(item.sku)),
+    (group) => !catalog.size || group.items.some((item) => item.box || catalog.has(item.sku)),
   );
   return (
     <main className="nc-home">
@@ -148,13 +189,11 @@ export function CollectionHome({ categories }) {
             type="button"
             key={group.title}
             onClick={() => {
-              document
-                .getElementById('nc-' + group.title)
-                ?.scrollIntoView({
-                  behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-                    ? 'instant'
-                    : 'smooth',
-                });
+              document.getElementById('nc-' + group.title)?.scrollIntoView({
+                behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                  ? 'instant'
+                  : 'smooth',
+              });
             }}
           >
             <span className="nc-photo">

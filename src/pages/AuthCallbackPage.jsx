@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { api } from '../utils/api.js';
 import { useToast } from '../context/ToastContext.jsx';
-import { Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Loader2, AlertCircle } from 'lucide-react';
 
 const CALLBACK_ERRORS = {
   ACCOUNT_EXISTS_USE_PASSWORD: 'This email is registered with email + password — please sign in below.',

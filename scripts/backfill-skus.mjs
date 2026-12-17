@@ -116,7 +116,7 @@ async function main() {
         target: `products:${r.product_id}`,
         metadata: { before: { sku: r.from }, after: { sku: r.to } },
       });
-    } catch {}
+    } catch { /* Audit logging is best effort after a successful rename. */ }
     renamed += 1;
   }
   for (const [catId, seq] of seqByCat) {

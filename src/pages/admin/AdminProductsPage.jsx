@@ -1392,7 +1392,7 @@ export function AdminProductsPage() {
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '12px', padding: '8px 10px', backgroundColor: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '6px' }}>
                       <span style={{ fontSize: '0.75rem', color: '#9a3412' }}>자동 저장된 초안이 있습니다.</span>
                       <button type="button" className="btn-secondary" style={{ padding: '4px 8px', fontSize: '0.75rem' }} disabled={posterPending} onClick={() => { setFormData((fd) => ({ ...fd, detail_blocks: detailDraft.blocks })); setDetailDraft(null); }}>초안 복원</button>
-                      <button type="button" className="btn-secondary" style={{ padding: '4px 8px', fontSize: '0.75rem' }} onClick={() => { const key = `noeul:detail-draft:${isEditMode ? editingId : 'new'}`; try { localStorage.removeItem(key); } catch {} setDetailDraft(null); }}>초안 삭제</button>
+                      <button type="button" className="btn-secondary" style={{ padding: '4px 8px', fontSize: '0.75rem' }} onClick={() => { const key = `noeul:detail-draft:${isEditMode ? editingId : 'new'}`; try { localStorage.removeItem(key); } catch { /* Still clear the in-memory draft if storage is blocked. */ } setDetailDraft(null); }}>초안 삭제</button>
                     </div>
                   )}
 

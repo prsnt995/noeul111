@@ -7,46 +7,46 @@
       {
         "image": 17,
         "sku": "6",
-        "ko": "케이블 가디건",
+        "ko": "여성 케이블 자수 슬림핏 라운드 니트 가디건",
         "en": "Cable cardigan",
-        "shade": "Burgundy",
-        "hex": "#842236",
+        "shade": "Wine",
+        "hex": "#7f1d1d",
         "query": "가디건"
       },
       {
         "image": 14,
         "sku": "3",
-        "ko": "스트라이프 니트",
+        "ko": "여성 배색 스트라이프 라운드 긴팔 니트",
         "en": "Striped knit",
         "shade": "Black",
-        "hex": "#1b1b20",
+        "hex": "#111112",
         "query": "니트"
       },
       {
         "image": 15,
         "sku": "4",
-        "ko": "스트라이프 집업",
+        "ko": "여성 스트라이프 배색 니트 후드 집업",
         "en": "Striped zip knit",
         "shade": "Red",
-        "hex": "#b34a49",
+        "hex": "#dc2626",
         "query": "집업"
       },
       {
         "image": 13,
         "sku": "2",
-        "ko": "컬러 블록 니트",
+        "ko": "여성 멀티 스트라이프 루즈핏 라운드 니트",
         "en": "Colour block knit",
-        "shade": "Multicolour",
-        "hex": "#de9742",
+        "shade": "옐로우",
+        "hex": "#e2b535",
         "query": "니트"
       },
       {
         "image": 16,
         "sku": "5",
-        "ko": "레인보우 가디건",
+        "ko": "여성 멀티 컬러 스트라이프 라운드 니트 가디건",
         "en": "Rainbow cardigan",
-        "shade": "Multicolour",
-        "hex": "#c52a3c",
+        "shade": "Red",
+        "hex": "#dc2626",
         "query": "가디건"
       }
     ]
@@ -59,100 +59,100 @@
       {
         "image": 0,
         "sku": "4-556",
-        "ko": "스트라이프 긴팔 티",
+        "ko": "여성 레이어드 스트라이프 헨리넥 긴팔 티셔츠",
         "en": "Striped long sleeve",
         "shade": "Ivory",
-        "hex": "#eae5d8",
+        "hex": "#fffff0",
         "query": "티셔츠"
       },
       {
         "image": 5,
         "sku": "9090",
-        "ko": "데님 셔츠",
+        "ko": "여성 인디고 웨스턴 투포켓 데님 셔츠",
         "en": "Denim shirt",
-        "shade": "Indigo",
-        "hex": "#254266",
+        "shade": "인디고",
+        "hex": "#243652",
         "query": "셔츠"
       },
       {
         "image": 21,
         "sku": "HODDI",
-        "ko": "라운드 맨투맨",
+        "ko": "여성 베이직 무지 라운드넥 오버핏 맨투맨",
         "en": "Crewneck sweatshirt",
         "shade": "Pink",
-        "hex": "#f1818a",
+        "hex": "#f9a8d4",
         "query": "맨투맨"
       },
       {
         "image": 19,
         "sku": "8",
-        "ko": "후드 집업",
-        "en": "Zip hoodie",
+        "ko": "여성 미니 자수 루즈핏 캥거루 포켓 후드티",
+        "en": "Embroidered hoodie",
         "shade": "Grey",
-        "hex": "#bcbcbf",
+        "hex": "#9ca3af",
         "query": "후드"
       },
       {
         "image": 1,
         "sku": "8159",
-        "ko": "헨리넥 티셔츠",
+        "ko": "여성 래글런 소매 세 버튼 헨리넥 긴팔 티셔츠",
         "en": "Henley top",
         "shade": "Navy",
-        "hex": "#21253a",
+        "hex": "#1e3a8a",
         "query": "티셔츠"
       },
       {
         "image": 2,
         "sku": "8223",
-        "ko": "포켓 티셔츠",
+        "ko": "여성 슬럽 라운드넥 가슴 포켓 긴팔 티셔츠",
         "en": "Pocket tee",
         "shade": "White",
-        "hex": "#fafafa",
+        "hex": "#ffffff",
         "query": "티셔츠"
       },
       {
         "image": 3,
         "sku": "8238",
-        "ko": "레이어드 티셔츠",
+        "ko": "여성 배색 레이어드 헨리넥 버튼 긴팔 티셔츠",
         "en": "Layered tee",
         "shade": "Black",
-        "hex": "#171717",
+        "hex": "#111112",
         "query": "티셔츠"
       },
       {
         "image": 4,
         "sku": "8831",
-        "ko": "스트링 긴팔 티",
+        "ko": "여성 밑단 스트링 퍼프소매 블라우스",
         "en": "Drawstring top",
         "shade": "White",
-        "hex": "#fafafa",
+        "hex": "#ffffff",
         "query": "티셔츠"
       },
       {
         "image": 18,
         "sku": "7",
-        "ko": "슬림 터틀넥",
+        "ko": "여성 웨이브 반목 슬림핏 긴팔 티셔츠",
         "en": "Slim turtleneck",
-        "shade": "Oatmeal",
-        "hex": "#e8c8af",
+        "shade": "Cream",
+        "hex": "#fdfbf7",
         "query": "폴라"
       },
       {
         "image": 20,
         "sku": "9",
-        "ko": "슬림 터틀넥",
+        "ko": "여성 슬림핏 무지 하프넥 긴팔 티셔츠",
         "en": "Slim turtleneck",
         "shade": "Brown",
-        "hex": "#75513c",
+        "hex": "#78350f",
         "query": "폴라"
       },
       {
         "image": 23,
         "sku": "HODDI WITH CAP",
-        "ko": "후드 티셔츠",
+        "ko": "여성 베이직 무지 캥거루 포켓 오버핏 후드티",
         "en": "Hoodie",
-        "shade": "Camel",
-        "hex": "#947055",
+        "shade": "Brown",
+        "hex": "#78350f",
         "query": "후드"
       }
     ]
@@ -165,55 +165,55 @@
       {
         "image": 7,
         "sku": "A-100",
-        "ko": "라운드 베스트",
+        "ko": "여성 라운드넥 버튼 니트 베스트",
         "en": "Round neck vest",
-        "shade": "Cream",
-        "hex": "#ece3d1",
+        "shade": "Ivory",
+        "hex": "#fffff0",
         "query": "조끼"
       },
       {
         "image": 8,
         "sku": "S-001",
-        "ko": "브이넥 니트 조끼",
+        "ko": "여성 브이넥 케이블 버튼 니트 베스트",
         "en": "V-neck vest",
-        "shade": "Forest",
-        "hex": "#15462f",
+        "shade": "그린",
+        "hex": "#2a6d4c",
         "query": "조끼"
       },
       {
         "image": 9,
         "sku": "S-002",
-        "ko": "사이드 버튼 베스트",
+        "ko": "여성 사이드 버튼 옆트임 라운드 니트 베스트",
         "en": "Button vest",
-        "shade": "Blue",
-        "hex": "#6b829e",
+        "shade": "블루",
+        "hex": "#3a5f8a",
         "query": "조끼"
       },
       {
         "image": 11,
         "sku": "S-004",
-        "ko": "니트 베스트",
+        "ko": "여성 토끼 자수 브이넥 버튼 니트 베스트",
         "en": "Knit vest",
-        "shade": "Rose",
-        "hex": "#dfac98",
+        "shade": "Pink",
+        "hex": "#f9a8d4",
         "query": "조끼"
       },
       {
         "image": 10,
         "sku": "S-003",
-        "ko": "배색 베스트",
+        "ko": "여성 자수 배색 스트라이프 브이넥 니트 베스트",
         "en": "Contrast vest",
         "shade": "Grey",
-        "hex": "#777677",
+        "hex": "#9ca3af",
         "query": "조끼"
       },
       {
         "image": 12,
         "sku": "1",
-        "ko": "버튼 니트 조끼",
+        "ko": "여성 투포켓 골지 버튼 니트 베스트",
         "en": "Button knit vest",
-        "shade": "Lime",
-        "hex": "#9eb638",
+        "shade": "그린",
+        "hex": "#2a6d4c",
         "query": "조끼"
       }
     ]
@@ -226,82 +226,82 @@
       {
         "image": 25,
         "sku": "A001",
-        "ko": "와이드 데님",
+        "ko": "여성 워싱 와이드핏 롱 청바지",
         "en": "Wide jeans",
-        "shade": "Blue",
-        "hex": "#466999",
+        "shade": "블루",
+        "hex": "#3a5f8a",
         "query": "데님"
       },
       {
         "image": 30,
         "sku": "A008",
-        "ko": "인디고 데님",
+        "ko": "여성 가로 워싱 코인포켓 와이드 청바지",
         "en": "Indigo jeans",
-        "shade": "Indigo",
-        "hex": "#374862",
+        "shade": "블루",
+        "hex": "#3a5f8a",
         "query": "데님"
       },
       {
         "image": 28,
         "sku": "A006",
-        "ko": "워시드 부츠컷",
+        "ko": "여성 워싱 부츠컷 롱 청바지",
         "en": "Washed bootcut",
-        "shade": "Vintage blue",
-        "hex": "#668297",
+        "shade": "블루",
+        "hex": "#3a5f8a",
         "query": "데님"
       },
       {
         "image": 34,
         "sku": "A012",
-        "ko": "워시드 와이드 팬츠",
+        "ko": "여성 디스트로이드 포인트 워싱 와이드 청바지",
         "en": "Washed wide jeans",
-        "shade": "Dark blue",
-        "hex": "#243952",
+        "shade": "블루",
+        "hex": "#3a5f8a",
         "query": "데님"
       },
       {
         "image": 27,
         "sku": "A003",
-        "ko": "포인트 포켓 데님",
+        "ko": "여성 레오파드 포켓 뒷밴딩 카고 와이드 청바지",
         "en": "Pocket jeans",
-        "shade": "Blue",
-        "hex": "#40577f",
+        "shade": "블루",
+        "hex": "#3a5f8a",
         "query": "데님"
       },
       {
         "image": 29,
         "sku": "A007",
-        "ko": "그레이 데님",
+        "ko": "여성 무릎 다트 핀턱 와이드 배럴핏 청바지",
         "en": "Grey jeans",
-        "shade": "Grey",
-        "hex": "#717680",
+        "shade": "블루",
+        "hex": "#3a5f8a",
         "query": "데님"
       },
       {
         "image": 31,
         "sku": "A009",
-        "ko": "와이드 진",
+        "ko": "여성 빈티지 워싱 딥블루 벌룬핏 청바지",
         "en": "Wide jeans",
-        "shade": "Blue",
-        "hex": "#486286",
+        "shade": "딥블루",
+        "hex": "#253f5b",
         "query": "데님"
       },
       {
         "image": 32,
         "sku": "A010",
-        "ko": "그린 워시 데님",
+        "ko": "여성 빈티지블루 가로 워싱 와이드 롱 청바지",
         "en": "Green wash jeans",
-        "shade": "Olive",
-        "hex": "#556759",
+        "shade": "빈티지블루",
+        "hex": "#67849e",
         "query": "데님"
       },
       {
         "image": 39,
         "sku": "J-002",
-        "ko": "스트링 데님",
+        "ko": "여성 라이트블루 스트링 밴딩 롤업 와이드 청바지",
         "en": "Drawstring jeans",
-        "shade": "Light blue",
-        "hex": "#98bfe4",
+        "shade": "라이트블루",
+        "hex": "#9bbad4",
         "query": "데님"
       }
     ]
@@ -314,37 +314,37 @@
       {
         "image": 38,
         "sku": "J-001",
-        "ko": "핀턱 슬랙스",
+        "ko": "여성 뒷밴딩 핀턱 스트레이트 슬랙스",
         "en": "Pleated trousers",
-        "shade": "Brown",
-        "hex": "#65463a",
+        "shade": "커피브라운",
+        "hex": "#62483a",
         "query": "슬랙스"
       },
       {
         "image": 35,
         "sku": "A013",
-        "ko": "와이드 팬츠",
-        "en": "Wide trousers",
+        "ko": "여성 블랙 뒷밴딩 벌룬핏 흑청바지",
+        "en": "Black balloon jeans",
         "shade": "Black",
-        "hex": "#19191a",
+        "hex": "#111112",
         "query": "팬츠"
       },
       {
         "image": 40,
         "sku": "J-003",
-        "ko": "스트링 팬츠",
+        "ko": "여성 사이드 라인 스트링 밴딩 와이드 팬츠",
         "en": "Drawstring pants",
         "shade": "Black",
-        "hex": "#1b1b1c",
+        "hex": "#111112",
         "query": "팬츠"
       },
       {
         "image": 33,
         "sku": "A011",
-        "ko": "블랙 팬츠",
-        "en": "Black trousers",
-        "shade": "Black",
-        "hex": "#181820",
+        "ko": "여성 인디고 롤업 스티치 와이드 청바지",
+        "en": "Indigo cuffed jeans",
+        "shade": "인디고",
+        "hex": "#243652",
         "query": "팬츠"
       }
     ]
@@ -361,7 +361,8 @@
         "shade": "4 pairs",
         "hex": "#c92b33",
         "query": "양말",
-        "box": 93
+        "box": 93,
+        "sku": "XMAS-SET-A"
       },
       {
         "image": 92,
@@ -370,7 +371,8 @@
         "shade": "4 pairs",
         "hex": "#165234",
         "query": "양말",
-        "box": 94
+        "box": 94,
+        "sku": "XMAS-SET-B"
       }
     ]
   }

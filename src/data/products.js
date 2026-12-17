@@ -405,7 +405,6 @@ export function getFilteredProducts({
   category = 'all',
   search = '',
   filter = '',
-  sort = 'newest',
   minPrice,
   maxPrice,
 } = {}) {

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'wouter';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { ProductCard } from '../components/common/ProductCard.jsx';
@@ -48,6 +48,11 @@ export function ShopPage() {
   useEffect(() => {
     setPriceDraft({ min: minPrice, max: maxPrice });
   }, [minPrice, maxPrice]);
+
+  // A new filter or route must not inherit a deep position from the homepage.
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [selectedGender, selectedCategory, searchQuery, activeFilter, sortBy, minPrice, maxPrice]);
 
   // Any filter change restarts paging from the first batch.
   useEffect(() => {

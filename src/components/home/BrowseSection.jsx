@@ -2,7 +2,6 @@ import React from 'react';
 import { Link } from 'wouter';
 import { ArrowRight } from 'lucide-react';
 import { ProductCard } from '../common/ProductCard.jsx';
-import { getOptimizedImageUrl, getPrimaryProductImage, safeHttpUrl } from '../../utils/imageHelper.js';
 
 /**
  * Homepage browse section — the single curated entry point to the catalog.

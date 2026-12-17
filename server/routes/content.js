@@ -80,7 +80,7 @@ router.get('/content/banners', (req, res) => {
     sql += ' ORDER BY sort_order ASC, id DESC';
     const banners = query.all(sql, ...params);
     res.json({ success: true, data: banners });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '배너 정보를 불러오지 못했습니다.' });
   }
 });
@@ -139,7 +139,7 @@ router.get('/content/settings', (req, res) => {
         }
       }
     });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '설정 정보를 불러오지 못했습니다.' });
   }
 });

@@ -1,5 +1,5 @@
 import { offerSavings } from '../utils/offers.js';
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRoute, useLocation, Link } from 'wouter';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { getOptimizedImageUrl, getProductPlaceholder, getSrcSet } from '../utils/imageHelper.js';
@@ -11,18 +11,13 @@ import { SizeGuideModal } from '../components/common/SizeGuideModal.jsx';
 import { CommercePolicyNotice } from '../components/common/CommercePolicyNotice.jsx';
 import { ProductReviews } from '../components/common/ProductReviews.jsx';
 import { DetailContentBand } from '../components/product/DetailContentBand.jsx';
-import {
-  Heart,
+import { Heart,
   Plus,
   Minus,
   Truck,
   RefreshCw,
   Ruler,
-  ChevronLeft,
-  ChevronRight,
-  ShieldCheck,
-  Check,
-} from 'lucide-react';
+  ChevronRight } from 'lucide-react';
 
 export function ProductDetailPage() {
   const [, params] = useRoute('/product/:id');
@@ -48,6 +43,7 @@ export function ProductDetailPage() {
   // 1. Fetch the canonical product — API supports both numeric id and slug.
   // No fixture fallback: failures render not-found explicitly (audit #24).
   useEffect(() => {
+    let cancelled = false;
     async function loadProduct() {
       if (!params?.id) return;
       setLoading(true);
@@ -61,23 +57,33 @@ export function ProductDetailPage() {
       setRelated([]);
       try {
         const data = await api.get(`/catalog/products/${encodeURIComponent(params.id)}`);
+        if (cancelled) return;
         if (data.success && data.data) {
           setProduct(data.data);
           setRelated(data.related || []);
-          if (data.data.sizes?.length > 0) setSelectedSize(data.data.sizes[0]);
-          if (data.data.colors?.length > 0) setSelectedColor(data.data.colors[0]);
+          // Read the requested variant before the URL sync effect runs.
+          const requested = new URLSearchParams(window.location.search).get('variant');
+          const options = data.data.variants || data.data.product_variants || [];
+          const chosen = options.find(v => requested && String(v.id) === requested && v.active !== false);
+          const colors = data.data.colors || [];
+          const selected = chosen && colors.find(c => (c.name_ko || c.name || c.name_en || c) === chosen.color);
+          setSelectedSize(chosen?.size || data.data.sizes?.[0] || '');
+          setSelectedLength(chosen?.length_type || '');
+          setSelectedColor(selected || colors[0] || null);
           return;
         }
         throw new Error('not found');
-      } catch (err) {
+      } catch {
+        if (cancelled) return;
         setProduct(null);
         setRelated([]);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
     loadProduct();
     window.scrollTo(0, 0);
+    return () => { cancelled = true; };
   }, [params?.id]);
 
   // SEO: inject Product JSON-LD + fix canonical to the slug URL (audit P1-8).
@@ -136,7 +142,7 @@ export function ProductDetailPage() {
     else if (typeof product.images === 'string') {
       try {
         list = JSON.parse(product.images);
-      } catch {}
+      } catch { /* Use the single product image if the image list is malformed. */ }
       if (list.length === 0 && product.images) list = [product.images];
     }
     if (list.length === 0 && product.image_url) list = [product.image_url];
@@ -213,22 +219,6 @@ return null;
     url.searchParams.set('variant', currentVariant.id);
     window.history.replaceState({}, '', url.toString());
   }, [currentVariant?.id]);
-
-  // Initialize from ?variant= on load
-  useEffect(() => {
-    if (!product || variants.length===0) return;
-    const vid = new URLSearchParams(window.location.search).get('variant');
-    if (vid) {
-      const v = variants.find(x=> x.id===vid);
-      if (v) {
-        if (v.size) setSelectedSize(v.size);
-        const col = colors.find(c=> (c.name_ko||c.name||c.name_en)===v.color);
-        if (col) setSelectedColor(col);
-        const mediaIdx = product.product_media ? product.product_media.findIndex(m=> m.variant_id===v.id) : -1;
-        if (mediaIdx>=0) setSelectedImageIndex(mediaIdx);
-      }
-    }
-  }, [product?.id]);
 
   // Show slug in URL instead of numeric id for SEO / shareability
   useEffect(() => {

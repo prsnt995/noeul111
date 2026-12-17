@@ -33,7 +33,7 @@ describe('home layout — normalizeBlocks', () => {
   });
   it('strips unknown keys (no mass assignment)', () => {
     const out = normalizeBlocks([{ type: 'hero', evil: '<script>' }], {});
-    expect((out[0] as any).evil).toBeUndefined();
+    expect(out[0]).not.toHaveProperty('evil');
   });
   it('normalizes manual product_ids order + dedupe + cap', () => {
     const out = normalizeBlocks([{ type: 'product_rail', source: 'manual', product_ids: [1, 2, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] }], {});
@@ -104,10 +104,10 @@ describe('home layout — defaultHomeLayout', () => {
 
 describe('home layout — moveBlock', () => {
   it('reorders immutably', () => {
-    const src = [{ id: 'a' }, { id: 'b' }, { id: 'c' }] as any;
+    const src = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
     const out = moveBlock(src, 0, 2);
-    expect(out.map((b: any) => b.id)).toEqual(['b', 'c', 'a']);
-    expect(src.map((b: any) => b.id)).toEqual(['a', 'b', 'c']);
+    expect(out.map((b: { id: string }) => b.id)).toEqual(['b', 'c', 'a']);
+    expect(src.map((b: { id: string }) => b.id)).toEqual(['a', 'b', 'c']);
   });
 });
 
@@ -132,7 +132,7 @@ describe('home layout — groupBannerRows', () => {
 
 describe('home layout — newBlock + blockSummary', () => {
   it('newBlock generates valid block', () => {
-    const b: any = newBlock('banner', { width: 'half' });
+    const b = newBlock('banner', { width: 'half' }) as {type:string; width:string; id:string};
     expect(HOME_BLOCK_TYPES).toContain(b.type);
     expect(b.width).toBe('half');
     expect(typeof b.id).toBe('string');

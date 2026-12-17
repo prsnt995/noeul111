@@ -60,7 +60,7 @@ router.delete('/media/:id', (req, res) => {
     const { id } = req.params;
     query.run('DELETE FROM media WHERE id = ?', Number(id));
     res.json({ success: true, message: '미디어가 삭제되었습니다.' });
-  } catch (error) {
+  } catch {
     res.status(500).json({ success: false, message: '미디어 삭제 실패' });
   }
 });
