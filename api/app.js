@@ -12,6 +12,7 @@ import { createClient } from '@supabase/supabase-js';
 import { randomBytes, createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import bcrypt from 'bcryptjs';
+import { startChallenge, verifyChallenge } from '../server/services/googleChallenge.js';
 import { emailService } from '../server/services/emailService.js';
 import { notificationService } from '../server/services/notificationService.js';
 import { encryptSessionTokens, decryptSessionTokens } from '../server/lib/sessionCrypto.js';
@@ -278,13 +279,18 @@ app.get('/health/ready', async (req, res) => { try { const { error } = await dat
 // survives the cross-domain redirect chain (localhost → supabase.co → localhost).
 // Relying only on a cookie fails because SameSite=Lax cookies are often not
 // sent when the browser arrives from a cross-origin redirect.
-app.get('/api/v1/auth/google/start', authLimiter, async (req, res) => { try { const state = random(); const verifier = random(); const redirectTo = `${origin}/api/v1/auth/google/callback?oauth_state=${encodeURIComponent(state)}`; const authorize = new URL(`${env.SUPABASE_URL}/auth/v1/authorize`); authorize.searchParams.set('provider', 'google'); authorize.searchParams.set('redirect_to', redirectTo); authorize.searchParams.set('code_challenge', pkceChallenge(verifier)); authorize.searchParams.set('code_challenge_method', 'S256'); authorize.searchParams.set('access_type', 'offline'); authorize.searchParams.set('prompt', 'select_account'); const { error: insErr } = await database().from('oauth_states').insert({ id_hash: sha(state), verifier, expires_at: new Date(Date.now() + 600000).toISOString() }); if (insErr) { console.error('[start] oauth_states insert failed:', insErr); return error(res, 500, insErr.code === 'PGRST106' ? 'SUPABASE_SCHEMA_NOT_EXPOSED' : 'AUTH_DB_ERROR'); } res.set('Set-Cookie', `noeul_oauth=${encodeURIComponent(state)}; Path=/; Max-Age=600; HttpOnly; SameSite=Lax${production ? '; Secure' : ''}`); res.redirect(authorize.toString()); } catch (e) { console.error('google start failed', e); error(res, 503, 'AUTH_NOT_CONFIGURED'); } });
+app.get('/api/v1/auth/google/start', authLimiter, async (req, res) => { try {
+  // Set the host-only OAuth cookie on the same host as the configured callback.
+  if (production && req.hostname !== new URL(origin).hostname && isAllowedOrigin('https://' + req.hostname)) {
+    return res.redirect(origin + '/api/v1/auth/google/start');
+  }
+  const state = random(); const verifier = random(); const redirectTo = `${origin}/api/v1/auth/google/callback?oauth_state=${encodeURIComponent(state)}`; const authorize = new URL(`${env.SUPABASE_URL}/auth/v1/authorize`); authorize.searchParams.set('provider', 'google'); authorize.searchParams.set('redirect_to', redirectTo); authorize.searchParams.set('code_challenge', pkceChallenge(verifier)); authorize.searchParams.set('code_challenge_method', 'S256'); authorize.searchParams.set('access_type', 'offline'); authorize.searchParams.set('prompt', 'select_account'); const { error: insErr } = await database().from('oauth_states').insert({ id_hash: sha(state), verifier, expires_at: new Date(Date.now() + 600000).toISOString() }); if (insErr) { console.error('[start] oauth_states insert failed:', insErr); return error(res, 500, insErr.code === 'PGRST106' ? 'SUPABASE_SCHEMA_NOT_EXPOSED' : 'AUTH_DB_ERROR'); } res.set('Set-Cookie', `noeul_oauth=${encodeURIComponent(state)}; Path=/; Max-Age=600; HttpOnly; SameSite=Lax${production ? '; Secure' : ''}`); res.redirect(authorize.toString()); } catch (e) { console.error('google start failed', e); error(res, 503, 'AUTH_NOT_CONFIGURED'); } });
 
 app.get('/api/v1/auth/google/callback', authLimiter, async (req, res) => {
   try {
     const cookies = parseCookies(req.headers.cookie);
-    const state = req.query.oauth_state || cookies.noeul_oauth;
-    if (!state || !req.query.code) {
+    const state = cookies.noeul_oauth;
+    if (!state || (req.query.oauth_state && req.query.oauth_state !== state) || !req.query.code) {
       return res.redirect('/auth?error=INVALID_CALLBACK');
     }
     const stateHash = sha(state);
@@ -310,50 +316,55 @@ app.get('/api/v1/auth/google/callback', authLimiter, async (req, res) => {
       return res.redirect('/auth?error=GOOGLE_EMAIL_REQUIRED');
     }
     // Google must only hand us a verified email.
-    const googleVerified = Boolean(
-      token.user.email_confirmed_at
-      || token.user.email_verified
-      || token.user.user_metadata?.email_verified
-      || (Array.isArray(token.user.identities) && token.user.identities.some(i => i?.identity_data?.email_verified))
-    );
-    if (!googleVerified) {
-      return res.redirect('/auth?error=GOOGLE_EMAIL_UNVERIFIED');
-    }
+    const googleVerified = token.user.email_confirmed_at &&
+      token.user.app_metadata?.provider === 'google';
+    if (!googleVerified) return res.redirect('/auth?error=GOOGLE_EMAIL_UNVERIFIED');
 
-    // Strict account separation: never merge Google into an existing identity.
-    try {
-      const { data: profRows } = await database().from('profiles').select('id,email,auth_provider,disabled').ilike('email', escapeIlike(loginEmail)).limit(10);
-      const sameEmail = (profRows || []).filter(r => String(r.email || '').toLowerCase() === loginEmail);
-      const otherId = sameEmail.find(r => r.id !== token.user.id);
-      if (otherId) {
-        if (otherId.auth_provider === 'password') return res.redirect('/auth?error=ACCOUNT_EXISTS_USE_PASSWORD');
-        return res.redirect('/auth?error=ACCOUNT_EXISTS');
-      }
-      const self = sameEmail.find(r => r.id === token.user.id);
-      if (self?.disabled) return res.redirect('/auth?error=ACCOUNT_DISABLED');
-    } catch { /* guard best-effort */ }
+    const nonce = await startChallenge(database(), token);
+    if (!nonce) return res.redirect('/auth?error=EMAIL_SEND_FAILED');
+    setCookie(res, 'noeul_google_otp', nonce, 600);
+    res.append('Set-Cookie', 'noeul_oauth=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax');
+    return res.redirect('/auth?google_otp=1');
+  } catch {
+    return res.redirect('/auth?error=AUTH_CALLBACK_FAILED');
+  }
+});
 
-    // Block if a password signup is still pending for this email.
-    try {
-      const { data: pending } = await database().from('pending_signups').select('email').eq('email', loginEmail).maybeSingle();
-      if (pending) return res.redirect('/auth?error=PENDING_EMAIL_SIGNUP');
-    } catch { /* guard best-effort */ }
+async function welcome(email) {
+  try {
+    const mail = await emailService.sendMail({
+      to: email, subject: 'NOEUL에 오신 것을 환영합니다', template: 'welcome',
+      data: { link: origin + '/account' },
+    });
+    if (!mail.success) console.warn('[welcome] delivery failed');
+  } catch { console.warn('[welcome] delivery unavailable'); }
+}
 
-    try {
-      await database().from('profiles').upsert({
-        id: token.user.id,
-        email: token.user.email,
-        name: token.user.user_metadata?.full_name || '',
-        auth_provider: 'google'
+app.post('/api/v1/auth/google/verify', authLimiter, async (req, res) => {
+  if (!isAllowedOrigin(req.headers.origin)) return error(res, 403, 'CSRF_REJECTED');
+  try {
+    const nonce = parseCookies(req.headers.cookie).noeul_google_otp;
+    const result = await verifyChallenge(database(), nonce, String(req.body?.code || '').trim());
+    if (result.error) return error(res, 400, result.error);
+    const { token } = result;
+    const loginEmail = token.user.email.trim().toLowerCase();
+    const { data: rows, error: lookupErr } = await database().from('profiles')
+      .select('id,email,auth_provider,disabled').ilike('email', escapeIlike(loginEmail));
+    if (lookupErr) throw lookupErr;
+    const self = rows.find(r => r.id === token.user.id);
+    if (rows.some(r => r.auth_provider === 'password')) return error(res, 409, 'ACCOUNT_EXISTS_USE_PASSWORD');
+    if (rows.some(r => r.id !== token.user.id)) return error(res, 409, 'ACCOUNT_EXISTS');
+    if (self?.disabled) return error(res, 403, 'ACCOUNT_DISABLED');
+    const { data: pending, error: pendingErr } = await database().from('pending_signups')
+      .select('email').eq('email', loginEmail).gt('otp_expires_at', new Date().toISOString()).maybeSingle();
+    if (pendingErr) throw pendingErr;
+    if (pending) return error(res, 409, 'PENDING_EMAIL_SIGNUP');
+    if (!self) {
+      const { error: insertErr } = await database().from('profiles').insert({
+        id: token.user.id, email: loginEmail,
+        name: token.user.user_metadata?.full_name || '', auth_provider: 'google',
       });
-    } catch (upErr) {
-      if (String(upErr?.message || '').includes('auth_provider')) {
-        await database().from('profiles').upsert({
-          id: token.user.id,
-          email: token.user.email,
-          name: token.user.user_metadata?.full_name || ''
-        });
-      } else throw upErr;
+      if (insertErr) throw insertErr;
     }
 
     const id = random();
@@ -375,15 +386,14 @@ app.get('/api/v1/auth/google/callback', authLimiter, async (req, res) => {
       sessErr = retry.error;
     }
     if (sessErr) {
-      console.error('[callback] session insert failed:', sessErr);
-      return res.redirect('/auth?error=SESSION_INSERT_FAILED');
+      return error(res, 503, 'SESSION_INSERT_FAILED');
     }
 
     setCookie(res, cookieName, id);
-    res.append('Set-Cookie', 'noeul_oauth=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure');
-    res.redirect('/account?welcome=1');
-  } catch (e) {
-    console.error('[callback] error', e);
+    res.append('Set-Cookie', 'noeul_google_otp=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax');
+    if (!self) await welcome(loginEmail);
+    res.json({ success: true, created: !self });
+  } catch {
     error(res, 503, 'AUTH_CALLBACK_FAILED');
   }
 });
@@ -581,9 +591,7 @@ app.post('/api/v1/auth/register', authLimiter, async (req, res) => {
       if (isNew) await database().from('pending_signups').delete().eq('email', email);
       return error(res, 503, 'EMAIL_SEND_FAILED');
     }
-    if (process.env.NODE_ENV !== 'production') {
-      console.log(`[OTP] ${email} code=${code}`);
-    }
+
     res.status(202).json({
       success: true, pending: true, email,
       expires_in: Math.floor(OTP_TTL_MS / 1000),
@@ -661,6 +669,7 @@ app.post('/api/v1/auth/register/verify', authLimiter, async (req, res) => {
     const { csrf } = await issuePasswordSession(res, userId);
     const user = await passwordUserResponse(userId, 'customer');
     await auditLog(req, 'AUTH_PASSWORD_REGISTER_VERIFIED', { table: 'profiles', id: userId });
+    await welcome(email);
     res.status(201).json({ success: true, user, csrf });
   } catch (e) {
     if (e?.message === 'Supabase is not configured') return error(res, 503, 'AUTH_NOT_CONFIGURED');
@@ -692,7 +701,7 @@ app.post('/api/v1/auth/register/resend', authLimiter, async (req, res) => {
       data: { code, expires: '10분' },
     });
     if (!result || !result.success) return error(res, 503, 'EMAIL_SEND_FAILED');
-    if (process.env.NODE_ENV !== 'production') console.log(`[OTP] ${email} code=${code}`);
+
     res.json({ success: true, resend_after: Math.floor(OTP_RESEND_COOLDOWN_MS / 1000) });
   } catch (e) {
     if (e?.message === 'Supabase is not configured') return error(res, 503, 'AUTH_NOT_CONFIGURED');
@@ -829,11 +838,12 @@ app.post('/api/v1/auth/request-password-reset', passwordResetLimiter, async (req
         // Single outstanding token per user: revoke prior ones so only the
         // newest email works and stale rows cannot accumulate.
         await database().from('password_resets').delete().eq('user_id', row.user_id);
-        await database().from('password_resets').insert({
+        const { error: resetErr } = await database().from('password_resets').insert({
           id_hash: sha(token),
           user_id: row.user_id,
           expires_at: new Date(Date.now() + 60*60*1000).toISOString()
         });
+        if (resetErr) throw resetErr;
         const link = `${origin}/auth/reset?token=${encodeURIComponent(token)}`;
         try {
           await emailService.sendMail({

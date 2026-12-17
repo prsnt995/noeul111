@@ -1,3 +1,4 @@
+import { api } from '../utils/api.js';
 import React, { useState, useEffect } from 'react';
 import { useLocation, Link } from 'wouter';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -32,6 +33,8 @@ const FRIENDLY_AUTH_ERRORS = {
   OTP_SEND_LIMIT: 'Too many codes requested. Please try again later.',
   EMAIL_SEND_FAILED: 'We could not send the verification email. Please try again.',
   PENDING_EMAIL_SIGNUP: 'This email has a pending verification. Verify it or cancel to use Google.',
+  INVALID_CALLBACK: 'Google 인증을 다시 시작해 주세요.',
+  AUTH_CALLBACK_FAILED: 'Google 로그인에 실패했습니다. 다시 시도해 주세요.',
   GOOGLE_EMAIL_REQUIRED: 'Google did not return an email address.',
   GOOGLE_EMAIL_UNVERIFIED: 'Your Google email is not verified.',
   ACCOUNT_DISABLED: 'This account is disabled.',
@@ -51,7 +54,8 @@ export function CustomerAuthPage() {
   const [, setLocation] = useLocation();
 
   // Modes: 'login' | 'register' | 'forgot'
-  const [mode, setMode] = useState('login');
+  const googleOtp = new URLSearchParams(window.location.search).get('google_otp') === '1';
+  const [mode, setMode] = useState(googleOtp ? 'register' : 'login');
 
   // Loading States
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -68,7 +72,7 @@ export function CustomerAuthPage() {
   const [resetModalOpen, setResetModalOpen] = useState(false);
 
   // OTP signup step
-  const [registerStep, setRegisterStep] = useState('form'); // 'form' | 'otp'
+  const [registerStep, setRegisterStep] = useState(googleOtp ? 'otp' : 'form'); // 'form' | 'otp'
   const [otpCode, setOtpCode] = useState('');
   const [otpEmail, setOtpEmail] = useState('');
   const [otpCountdown, setOtpCountdown] = useState(0);
@@ -181,6 +185,11 @@ export function CustomerAuthPage() {
     setErrorMsg('');
     setFormLoading(true);
     try {
+      if (googleOtp) {
+        const result = await api.post('/auth/google/verify', { code: otpCode.trim() });
+        window.location.replace(result.created ? '/account?welcome=1' : '/account');
+        return;
+      }
       await verifyRegister(otpEmail, otpCode.trim());
       showToast('회원가입이 완료되었습니다.', 'success');
       setLocation('/account');
@@ -192,6 +201,7 @@ export function CustomerAuthPage() {
   };
 
   const handleResendOtp = async () => {
+    if (googleOtp) return handleGoogleSignIn();
     if (otpCountdown > 0) return;
     setErrorMsg('');
     setFormLoading(true);
@@ -207,6 +217,7 @@ export function CustomerAuthPage() {
   };
 
   const handleCancelOtp = async () => {
+    if (googleOtp) return window.location.replace('/auth');
     try { await cancelRegister(otpEmail, otpCode); } catch { /* best effort */ }
     setRegisterStep('form');
     setOtpCode('');
@@ -300,10 +311,10 @@ export function CustomerAuthPage() {
           </Link>
 
           <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#18181b', letterSpacing: '-0.01em', marginBottom: '6px' }}>
-            {mode === 'register' ? 'Create Your Account' : 'Welcome to NOEUL'}
+            {googleOtp ? 'Google 로그인 인증' : mode === 'register' ? 'Create Your Account' : 'Welcome to NOEUL'}
           </h2>
           <p style={{ fontSize: '0.875rem', color: '#71717a' }}>
-            {mode === 'register'
+            {googleOtp ? '인증번호는 10분 동안 유효합니다.' : mode === 'register'
               ? 'Join NOEUL for exclusive member benefits'
               : 'Sign in to continue to your account'}
           </p>
@@ -348,6 +359,7 @@ export function CustomerAuthPage() {
             </div>
           )}
 
+          {!googleOtp && <>
           {/* 1. Large Professional "Continue with Google" Button */}
           <button
             type="button"
@@ -429,6 +441,7 @@ export function CustomerAuthPage() {
             <div style={{ flex: 1, height: '1px', backgroundColor: '#e4e4e7' }} />
           </div>
 
+          </>}
           {/* 2. Email & Password Form */}
           {mode === 'login' ? (
             <form onSubmit={handleEmailLogin} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -525,7 +538,7 @@ export function CustomerAuthPage() {
                 <div style={{ textAlign: 'center', marginBottom: '8px' }}>
                   <p style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#18181b', marginBottom: '6px' }}>이메일 인증</p>
                   <p style={{ fontSize: '0.8125rem', color: '#71717a', lineHeight: 1.5 }}>
-                    <strong>{otpEmail}</strong> 로 6자리 인증번호를 보냈습니다.
+                    {googleOtp ? 'Google 계정 이메일로 6자리 인증번호를 보냈습니다.' : <><strong>{otpEmail}</strong> 로 6자리 인증번호를 보냈습니다.</>}
                   </p>
                 </div>
 
@@ -542,7 +555,7 @@ export function CustomerAuthPage() {
                       required
                       maxLength={6}
                       value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value.replace(/\\D/g, '').slice(0, 6))}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                       placeholder="000000"
                       className="form-input"
                       style={{ paddingLeft: '40px', borderRadius: '10px', height: '44px', letterSpacing: '0.3em', textAlign: 'center', fontWeight: 700 }}
@@ -560,7 +573,7 @@ export function CustomerAuthPage() {
                     justifyContent: 'center', gap: '8px', opacity: formLoading ? 0.7 : 1,
                   }}
                 >
-                  {formLoading ? (<><Loader2 size={16} className="animate-spin" /><span>인증 중...</span></>) : (<> <span>인증하고 가입 완료</span> <ArrowRight size={16} /> </>)}
+                  {formLoading ? (<><Loader2 size={16} className="animate-spin" /><span>인증 중...</span></>) : (<> <span>{googleOtp ? '인증하고 로그인' : '인증하고 가입 완료'}</span> <ArrowRight size={16} /> </>)}
                 </button>
 
                 <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginTop: '4px' }}>
@@ -570,7 +583,7 @@ export function CustomerAuthPage() {
                     disabled={formLoading || otpCountdown > 0}
                     style={{ background: 'none', border: 'none', cursor: otpCountdown > 0 ? 'not-allowed' : 'pointer', fontSize: '0.8125rem', color: 'var(--accent-sunset)', fontWeight: 600, opacity: otpCountdown > 0 ? 0.5 : 1 }}
                   >
-                    {otpCountdown > 0 ? `재발송 (${otpCountdown}s)` : '인증번호 재발송'}
+                    {googleOtp ? 'Google로 다시 인증하기' : otpCountdown > 0 ? `재발송 (${otpCountdown}s)` : '인증번호 재발송'}
                   </button>
                   <span style={{ color: '#d4d4d8' }}>|</span>
                   <button
@@ -578,7 +591,7 @@ export function CustomerAuthPage() {
                     onClick={handleCancelOtp}
                     style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.8125rem', color: '#71717a', fontWeight: 600 }}
                   >
-                    이메일 변경
+                    {googleOtp ? '로그인으로 돌아가기' : '이메일 변경'}
                   </button>
                 </div>
               </form>
@@ -713,7 +726,7 @@ export function CustomerAuthPage() {
             </>
           )}
 
-          {/* Toggle between Sign In and Register */}
+          {!googleOtp && <>
           <div style={{ textAlign: 'center', marginTop: '24px', paddingTop: '20px', borderTop: '1px solid #f4f4f5' }}>
             {mode === 'login' ? (
               <p style={{ fontSize: '0.875rem', color: '#71717a' }}>
@@ -761,6 +774,7 @@ export function CustomerAuthPage() {
               </p>
             )}
           </div>
+          </>}
 
 
         </div>

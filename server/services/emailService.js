@@ -74,31 +74,40 @@ export function renderTemplate(template, data = {}) {
           <p>${escapeHtml(d.response || '').replace(/\n/g, '<br/>')}</p>`),
         text: `NOEUL 문의 답변 #${d.inquiry_id || ''}\n\n${d.response || ''}`,
       };
+    case 'welcome':
+    case 'password-reset': {
+      const reset = template === 'password-reset';
+      const title = reset ? '비밀번호 재설정' : '노을에 오신 걸 환영해요';
+      const intro = reset ? '비밀번호 재설정 요청을 받았습니다. 아래 버튼을 눌러 새 비밀번호를 설정해 주세요.'
+        : '첫 로그인이 완료되었어요. 마이페이지에서 관심 상품을 모아 보고 주문 내역과 배송 상태를 확인하실 수 있어요.';
+      const label = reset ? '새 비밀번호 설정하기' : '마이페이지로 이동하기';
+      const note = reset ? '링크는 1시간 동안 유효합니다. 다른 사람과 공유하지 마세요. 요청하신 적이 없다면 이 메일을 무시하셔도 됩니다.'
+        : '노을과 함께해 주셔서 고맙습니다. NOEUL 팀 드림';
+      return {
+        html: `<div lang="ko" style="max-width:560px;margin:auto;text-align:center;font:15px/1.8 Arial,sans-serif;color:#282122">
+          <h2 style="color:#582638;letter-spacing:6px">NOEUL</h2>
+          <div style="background:#f8f3ef;padding:32px 22px;word-break:keep-all">
+            <h1 style="font-size:24px">${title}</h1><p>${intro}</p>
+            <a href="${escapeHtml(d.link)}" style="display:inline-block;background:#582638;color:white;padding:14px 24px;text-decoration:none">${label}</a>
+            <p style="font-size:13px">${note}</p>
+          </div><p>NOEUL 고객센터 · 032-422-7131</p></div>`,
+        text: [title, intro, d.link, note].join('\n\n'),
+      };
+    }
+    case 'google-otp':
     case 'signup-otp': {
+      const action = template === 'google-otp' ? 'Google 로그인' : '회원가입';
       const code = escapeHtml(d.code || '');
       const expires = escapeHtml(d.expires || '10분');
       return {
         html: wrap('이메일 인증번호', `
-          <p>NOEUL 회원가입을 위한 이메일 인증번호입니다.</p>
+          <p>NOEUL ${action}을 위한 이메일 인증번호입니다.</p>
           <div style="margin:24px 0;text-align:center;">
             <span style="display:inline-block;font-family:'Courier New',monospace;font-size:34px;font-weight:800;letter-spacing:8px;color:#e05638;">${code}</span>
           </div>
-          <p>위 6자리 인증번호를 회원가입 화면에 입력해주세요. 인증번호는 <strong>${expires}</strong> 동안 유효합니다.</p>
+          <p>위 6자리 인증번호를 ${action} 화면에 입력해주세요. 인증번호는 <strong>${expires}</strong> 동안 유효합니다.</p>
           <p style="font-size:12px;color:#a1a1aa;">본인이 요청하지 않았다면 이 메일을 무시해주세요.</p>`),
         text: `NOEUL 이메일 인증번호\n\n인증번호: ${d.code || ''}\n\n${expires} 동안 유효합니다. 본인이 요청하지 않았다면 이 메일을 무시해주세요.`,
-      };
-    }
-    case 'password-reset': {
-      const link = escapeHtml(d.link || '');
-      return {
-        html: wrap('비밀번호 재설정', `
-          <p>아래 버튼을 클릭하여 새 비밀번호를 설정해주세요. 링크는 1시간 동안 유효합니다.</p>
-          <p style="margin:24px 0;">
-            <a href="${link}" style="display:inline-block;background:#e05638;color:#fff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 28px;border-radius:10px;">새 비밀번호 설정하기</a>
-          </p>
-          <p style="font-size:12px;color:#a1a1aa;word-break:break-all;">${link}</p>
-          <p style="font-size:12px;color:#a1a1aa;">본인이 요청하지 않았다면 이 메일을 무시해주세요.</p>`),
-        text: `NOEUL 비밀번호 재설정\n\n아래 링크를 클릭하여 새 비밀번호를 설정해주세요 (1시간 유효):\n${d.link || ''}\n\n본인이 요청하지 않았다면 이 이메일을 무시해주세요.`,
       };
     }
     default:
@@ -118,6 +127,32 @@ const createTransporter = () => {
   return nodemailer.createTransport({ streamTransport: true, newline: 'unix', buffer: true });
 };
 
+const accountMail = new Set(['signup-otp', 'google-otp', 'welcome', 'password-reset']);
+
+async function sendResend({ to, subject, template, data }) {
+  const from = process.env.RESEND_FROM || process.env.EMAIL_FROM;
+  if (!from) throw new Error('RESEND_FROM is required');
+  const hosted = process.env.RESEND_USE_TEMPLATES === '1';
+  let content;
+  if (hosted && template === 'welcome') {
+    content = { template: { id: '5ddf431a-6d75-46a5-b320-62f9f2d1c62d' } };
+  } else if (hosted && template === 'password-reset') {
+    content = { template: { id: 'e49354e2-a86a-49bf-8858-b575c6e83048', variables: { RESET_URL: data.link } } };
+  } else {
+    content = renderTemplate(template, data);
+  }
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST', signal: globalThis.AbortSignal.timeout(8000),
+      headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: 'NOEUL <' + from + '>', to: [to], subject, ...content }),
+    });
+    const messageId = response.ok && (await response.json()).id;
+    if (messageId) return { success: true, queued: true, delivered: false, transport: 'resend', messageId };
+  } catch { /* Don't log authentication mail contents or tokens. */ }
+  return { success: false, queued: false, delivered: false, transport: 'resend', error: 'EMAIL_SEND_FAILED' };
+}
+
 export const emailService = {
   // Finding #23: delivery states are honest. The stream transport only
   // buffers mail in-process (dev/test) — it must never report delivery.
@@ -125,6 +160,9 @@ export const emailService = {
   async sendMail({ to, subject, template, data, html, text }) {
     if (!to || !String(to).includes('@')) {
       return { success: false, queued: false, delivered: false, transport: 'none', messageId: null, error: 'MISSING_RECIPIENT' };
+    }
+    if (accountMail.has(template) && process.env.RESEND_API_KEY) {
+      return sendResend({ to, subject, template, data });
     }
     const pass = process.env.SMTP_PASS || process.env.GMAIL_PASS || process.env.EMAIL_PASSWORD;
     const streaming = !pass;
