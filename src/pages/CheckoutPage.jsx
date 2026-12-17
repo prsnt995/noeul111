@@ -24,10 +24,10 @@ export function CheckoutPage() {
   const { showToast } = useToast();
   const [, setLocation] = useLocation();
   const search = useSearch();
-  // Buy Now checks out exactly one line and leaves the cart untouched.
+  // Buy Now checks out the selected options and leaves the cart untouched.
   const isBuyNow = useMemo(() => new URLSearchParams(search || '').get('mode') === 'buynow', [search]);
   const items = useMemo(
-    () => (isBuyNow ? (buyNowItem ? [buyNowItem] : []) : cartItems),
+    () => (isBuyNow ? (buyNowItem?.extra ? [buyNowItem, buyNowItem.extra] : buyNowItem ? [buyNowItem] : []) : cartItems),
     [isBuyNow, buyNowItem, cartItems]
   );
   // Same option already in the cart is the exact case that used to inflate the
@@ -255,8 +255,9 @@ export function CheckoutPage() {
     <section className="checkout-panel"><h2>주문 상품과 결제금액</h2>
       {items.map(i => <p key={i.id}>{i.name_ko || i.name_en} · {i.size} / {i.color_ko || i.color_en} · {i.quantity}개</p>)}
       {quote ? <dl>
-        <dt>상품금액</dt><dd>{quote.subtotal.toLocaleString('ko-KR')}원</dd>
-        <dt>할인</dt><dd>−{quote.discount.toLocaleString('ko-KR')}원</dd>
+        <dt>상품금액</dt><dd>{(quote.subtotal + (quote.offer_discount || 0)).toLocaleString('ko-KR')}원</dd>
+        {quote.offer_discount > 0 && <><dt>구매 혜택</dt><dd>−{quote.offer_discount.toLocaleString('ko-KR')}원</dd></>}
+        <dt>쿠폰 할인</dt><dd>−{quote.discount.toLocaleString('ko-KR')}원</dd>
         {appliedCoupon?.code && <><dt>쿠폰</dt><dd>{appliedCoupon.code}</dd></>}
         <dt>배송비</dt><dd>{quote.shipping === 0 ? '무료 (0원)' : `${quote.shipping.toLocaleString('ko-KR')}원`}</dd>
         <dt><strong>총 결제금액 (부가세 포함)</strong></dt><dd><strong>{quote.amount.toLocaleString('ko-KR')}원</strong></dd>

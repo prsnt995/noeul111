@@ -1,3 +1,4 @@
+import { offerSavings } from '../utils/offers.js';
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { useToast } from './ToastContext.jsx';
 import { api } from '../utils/api.js';
@@ -74,6 +75,7 @@ function buildLine(product, size, color, quantity = 1, length = null) {
       id: cartItemId,
       variant_id,
       product_id: product.id,
+      offer: product.offer,
       category: product.categories?.slug || product.category || product.subcategory || '',
       sku: variant_sku,
       name_ko: product.name_ko,
@@ -88,7 +90,7 @@ function buildLine(product, size, color, quantity = 1, length = null) {
       color_en: colorNameEn,
       color_hex: hex,
       quantity: Math.max(1, Number(quantity) || 1),
-      max_stock: variant?.stock ?? product.stock ?? 99,
+      max_stock: variant ? variant.stock - (variant.reserved || 0) : product.stock ?? 99,
     },
   };
 }
@@ -173,29 +175,42 @@ export function CartProvider({ children }) {
   const openCart = () => setIsCartOpen(true);
   const closeCart = () => setIsCartOpen(false);
 
+  function preparePurchase(product, size, color, quantity, length, second, inCart) {
+    const first = buildLine(product, size, color, quantity, length);
+    if (!first.ok) return first;
+    const line = first.line;
+    if (second) {
+      const extra = buildLine(product, second.size, second.color, quantity, second.length_type);
+      if (!extra.ok) return extra;
+      if (extra.line.id === line.id) line.quantity += extra.line.quantity;
+      else line.extra = extra.line;
+    }
+    for (const part of [line, line.extra].filter(Boolean)) {
+      const existing = inCart ? items.find(i => i.id === part.id)?.quantity || 0 : 0;
+      if (existing + part.quantity > part.max_stock) {
+        return { ok: false, message: '선택한 옵션의 재고가 부족합니다. 수량을 확인해주세요.' };
+      }
+    }
+    return first;
+  }
+
   // Add Item to Cart — now stores variant_id for backend checkout compatibility
-  const addToCart = (product, size, color, quantity = 1, length = null) => {
-    const { ok, line, message } = buildLine(product, size, color, quantity, length);
+  const addToCart = (product, size, color, quantity = 1, length = null, second = null) => {
+    const { ok, line, message } = preparePurchase(product, size, color, quantity, length, second, true);
     if (!ok) {
       showToast(message, 'error');
       return false;
     }
 
-    setItems((prevItems) => {
-      const existingIndex = prevItems.findIndex((item) => item.id === line.id);
-      if (existingIndex > -1) {
-        const updated = [...prevItems];
-        updated[existingIndex] = {
-          ...updated[existingIndex],
-          quantity: updated[existingIndex].quantity + line.quantity,
-        };
-        // Keep variant_id stable if already stored
-        if (line.variant_id && !updated[existingIndex].variant_id) updated[existingIndex].variant_id = line.variant_id;
-        if (!updated[existingIndex].category) updated[existingIndex].category = line.category;
-        if (line.length_type && !updated[existingIndex].length_type) updated[existingIndex].length_type = line.length_type;
-        return updated;
+    const { extra, ...first } = line;
+    setItems(prev => {
+      const next = prev.map(item => item.product_id === product.id ? { ...item, offer: product.offer } : item);
+      for (const part of [first, extra].filter(Boolean)) {
+        const index = next.findIndex(item => item.id === part.id);
+        if (index < 0) next.push(part);
+        else next[index] = { ...part, quantity: next[index].quantity + part.quantity };
       }
-      return [...prevItems, line];
+      return next;
     });
 
     const prodName = product.name_ko || product.name || product.name_en || '상품';
@@ -204,8 +219,8 @@ export function CartProvider({ children }) {
   };
 
   // Buy Now: build a one-off line without mutating the cart.
-  const startBuyNow = (product, size, color, quantity = 1, length = null) => {
-    const { ok, line, message } = buildLine(product, size, color, quantity, length);
+  const startBuyNow = (product, size, color, quantity = 1, length = null, second = null) => {
+    const { ok, line, message } = preparePurchase(product, size, color, quantity, length, second, false);
     if (!ok) {
       showToast(message, 'error');
       return false;
@@ -247,9 +262,10 @@ export function CartProvider({ children }) {
   const clearAppliedCoupon = () => setAppliedCoupon(null);
 
   // Computations
+  const savings = useMemo(() => offerSavings(items), [items]);
   const subtotal = useMemo(() => {
-    return items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0);
-  }, [items]);
+    return items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0) - savings;
+  }, [items, savings]);
 
   const totalCount = useMemo(() => {
     return items.reduce((sum, item) => sum + item.quantity, 0);
@@ -287,6 +303,7 @@ export function CartProvider({ children }) {
       value={{
         items,
         totalCount,
+        savings,
         subtotal,
         shippingFee,
         totalAmount,

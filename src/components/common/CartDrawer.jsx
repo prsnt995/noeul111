@@ -11,6 +11,7 @@ export function CartDrawer() {
     items,
     isCartOpen,
     closeCart,
+    savings,
     subtotal,
     shippingFee,
     totalAmount,
@@ -257,7 +258,7 @@ export function CartDrawer() {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem', marginBottom: '8px', color: 'var(--text-secondary)' }}>
-              <span>{t('cart.subtotal')}</span>
+              <span>{t('cart.subtotal')}{savings > 0 && <small style={{ display: 'block', color: '#a23c29' }}>구매 혜택 −{formatKRW(savings)} 적용</small>}</span>
               <span>{formatKRW(subtotal)}</span>
             </div>
 

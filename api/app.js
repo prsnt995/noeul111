@@ -1,3 +1,4 @@
+import { checkoutSavings } from '../src/utils/offers.js';
 import { POLICY_VERSION, business as verifiedBusiness } from '../src/config/business.js';
 import 'dotenv/config';
 import path from 'node:path';
@@ -1202,7 +1203,73 @@ async function hasBestRank() { if (bestRankColumn === true) return true; if (bes
 // A claimed coupon must belong to the buyer: user_coupons(user_id, coupon_code)
 // with status active. Prevents code-guessing discounts (P0).
 async function ownsCoupon(userId, code) { try { const { data } = await database().from('user_coupons').select('id').eq('user_id', userId).eq('coupon_code', code).eq('status', 'active').maybeSingle(); return !!data; } catch { return false; } }
-app.post('/api/v1/checkout/quote', authenticate, quoteLimiter, async (req, res) => { try { const { items, coupon_code } = req.body; const invalid = validateOrderLines(items); if (invalid) return error(res, 400, invalid); const demand = aggregateDemand(items); const ids = [...demand.keys()]; const { data: variants } = await database().from('product_variants').select('*,products(*,categories(slug))').in('id', ids); if (!variants || variants.length !== ids.length) return error(res, 404, 'VARIANT_UNAVAILABLE'); let subtotal = 0; const lines = []; for (const [variantId, totalQty] of demand) { const v = variants.find(x => x.id === variantId); if (!v || !v.active) return error(res, 400, 'VARIANT_UNAVAILABLE'); if ((v.stock || 0) - (v.reserved || 0) < totalQty) return error(res, 409, 'INSUFFICIENT_STOCK'); } for (const item of items) { const v = variants.find(x => x.id === item.variant_id); const base = v.products || {}; const unit = Math.max(1, (base.discount_price || base.price || 0) + (v.price_delta || 0)); subtotal += unit * item.quantity; lines.push({ variant_id: v.id, quantity: item.quantity, unit_price: unit }); } let discount = 0; let couponReason = null; if (coupon_code) { const code = String(coupon_code).toUpperCase().trim(); const { data: coupon } = await database().from('coupons').select('*').eq('code', code).maybeSingle(); const todayIso = new Date().toISOString(); if (!coupon) couponReason = 'COUPON_INVALID'; else if ((coupon.starts_at || '') > todayIso || (coupon.ends_at || '') < todayIso) couponReason = 'COUPON_EXPIRED'; else if (((coupon.used || 0) + (coupon.reserved || 0)) >= coupon.limit_count) couponReason = 'COUPON_LIMIT_REACHED'; else if (!await ownsCoupon(req.locals.session.user_id, code)) couponReason = 'COUPON_NOT_OWNED'; else if (subtotal < (coupon.minimum || 0)) couponReason = 'COUPON_MINIMUM_NOT_MET'; else { discount = couponDiscountForSubtotal(subtotal, coupon); } } const shipCfg = await getShippingConfig(); const shippingFee = calculateShippingFee(items, variants, shipCfg, subtotal, discount); const quoted = subtotal - discount + shippingFee; if (quoted < 1) return error(res, 400, 'MINIMUM_AMOUNT'); res.json({ success: true, data: { subtotal, discount, shipping: shippingFee, amount: quoted, items: lines, coupon: discount > 0 ? 'applied' : null, coupon_reason: couponReason } }); } catch { error(res, 503, 'QUOTE_UNAVAILABLE'); } });
+app.post('/api/v1/checkout/quote', authenticate, quoteLimiter, async (req, res) => {
+  try {
+    const { items, coupon_code } = req.body;
+    const invalid = validateOrderLines(items);
+    if (invalid) return error(res, 400, invalid);
+    const demand = aggregateDemand(items);
+    const ids = [...demand.keys()];
+    const { data: variants } = await database()
+      .from('product_variants')
+      .select('*,products(*,categories(slug))')
+      .in('id', ids);
+    if (!variants || variants.length !== ids.length) return error(res, 404, 'VARIANT_UNAVAILABLE');
+    let subtotal = 0;
+    const lines = [];
+    for (const [variantId, totalQty] of demand) {
+      const v = variants.find((x) => x.id === variantId);
+      if (!v || !v.active) return error(res, 400, 'VARIANT_UNAVAILABLE');
+      if ((v.stock || 0) - (v.reserved || 0) < totalQty) return error(res, 409, 'INSUFFICIENT_STOCK');
+    }
+    for (const item of items) {
+      const v = variants.find((x) => x.id === item.variant_id);
+      const base = v.products || {};
+      const unit = Math.max(1, (base.discount_price || base.price || 0) + (v.price_delta || 0));
+      subtotal += unit * item.quantity;
+      lines.push({ variant_id: v.id, quantity: item.quantity, unit_price: unit });
+    }
+    const offer_discount = checkoutSavings(lines, variants);
+    subtotal -= offer_discount;
+    let discount = 0;
+    let couponReason = null;
+    if (coupon_code) {
+      const code = String(coupon_code).toUpperCase().trim();
+      const { data: coupon } = await database().from('coupons').select('*').eq('code', code).maybeSingle();
+      const todayIso = new Date().toISOString();
+      if (!coupon) couponReason = 'COUPON_INVALID';
+      else if ((coupon.starts_at || '') > todayIso || (coupon.ends_at || '') < todayIso)
+        couponReason = 'COUPON_EXPIRED';
+      else if ((coupon.used || 0) + (coupon.reserved || 0) >= coupon.limit_count)
+        couponReason = 'COUPON_LIMIT_REACHED';
+      else if (!(await ownsCoupon(req.locals.session.user_id, code))) couponReason = 'COUPON_NOT_OWNED';
+      else if (subtotal < (coupon.minimum || 0)) couponReason = 'COUPON_MINIMUM_NOT_MET';
+      else {
+        discount = couponDiscountForSubtotal(subtotal, coupon);
+      }
+    }
+    const shipCfg = await getShippingConfig();
+    const shippingFee = calculateShippingFee(items, variants, shipCfg, subtotal, discount);
+    const quoted = subtotal - discount + shippingFee;
+    if (quoted < 1) return error(res, 400, 'MINIMUM_AMOUNT');
+    res.json({
+      success: true,
+      data: {
+        subtotal,
+        offer_discount,
+        discount,
+        shipping: shippingFee,
+        amount: quoted,
+        items: lines,
+        coupon: discount > 0 ? 'applied' : null,
+        coupon_reason: couponReason,
+      },
+    });
+  } catch {
+    error(res, 503, 'QUOTE_UNAVAILABLE');
+  }
+});
+
 
 app.post('/api/v1/orders', authenticate, checkoutLimiter, async (req, res) => {
   try {
@@ -1243,6 +1310,8 @@ app.post('/api/v1/orders', authenticate, checkoutLimiter, async (req, res) => {
       subtotal += unit * totalQty;
       lines.push({ variant_id: v.id, quantity: totalQty, unit_price: unit, snapshot: { sku: v.sku, color: v.color, size: v.size } });
     }
+    const offerDiscount = checkoutSavings(lines, variants);
+    subtotal -= offerDiscount;
     let discount = 0;
     let couponCode = null;
     if (coupon_code) {
@@ -1259,6 +1328,10 @@ app.post('/api/v1/orders', authenticate, checkoutLimiter, async (req, res) => {
     const amount = subtotal - discount + shippingFee;
     if (amount < 1) return error(res, 400, 'MINIMUM_AMOUNT');
     const number = `NE${Date.now().toString(36).toUpperCase()}${random().slice(2, 8).toUpperCase()}`;
+
+    // Persist gross item value and combined savings for order history.
+    subtotal += offerDiscount;
+    discount += offerDiscount;
 
     /* Record consent */
     const { error: consentError } = await database().from('consent_records').insert({ user_id: s.user_id, purpose: `purchase_terms:${number}`, version: terms_version, accepted: true });

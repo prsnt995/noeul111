@@ -1,3 +1,4 @@
+import { validOffer } from '../src/utils/offers.js';
 import { tossConfig } from '../server/payments/config.js';
 import { sanitizeDetailBlocks, assembleDetailBlock } from '../src/utils/detailBlocks.js';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
@@ -1222,6 +1223,7 @@ export function registerAdminRoutes(app, ctx) {
       const b = req.body || {};
       if (!b.name_ko || !b.category_id || b.price === undefined) return error(res, 400, 'NAME_CATEGORY_PRICE_REQUIRED');
       const price = Number(b.price);
+      if (b.offer !== undefined && !validOffer(b.offer)) return error(res, 400, 'INVALID_OFFER');
       const discount = b.discount_price ? Number(b.discount_price) : null;
       if (!Number.isInteger(price) || price <= 0) return error(res, 400, 'INVALID_PRICE');
       if (discount !== null && (!Number.isInteger(discount) || discount <= 0 || discount >= price)) return error(res, 400, 'INVALID_DISCOUNT');
@@ -1273,6 +1275,7 @@ export function registerAdminRoutes(app, ctx) {
           company_name: String(b.company_name || '').trim().slice(0, 120),
           description_ko: String(b.description_ko || ''), description_en: String(b.description_en || b.description_ko || ''),
           material_ko: String(b.material_ko || '').slice(0, 200), material_en: String(b.material_en || b.material_ko || '').slice(0, 200),
+          ...(b.offer ? { offer: b.offer } : {}),
           price, discount_price: discount, gender: ['men', 'women', 'unisex'].includes(b.gender) ? b.gender : 'women',
           best_rank: (b.best_rank === '' || b.best_rank == null) ? null : (Number.isInteger(Number(b.best_rank)) && Number(b.best_rank) >= 0 ? Number(b.best_rank) : null),
           is_active: (b.status || 'active') === 'active', is_new: !!b.is_new, is_best: !!b.is_best,
@@ -1380,6 +1383,10 @@ export function registerAdminRoutes(app, ctx) {
       if (b.price !== undefined) {
         if (!Number.isInteger(Number(b.price)) || Number(b.price) <= 0) return error(res, 400, 'INVALID_PRICE');
         patch.price = Number(b.price);
+      }
+      if (b.offer !== undefined) {
+        if (!validOffer(b.offer)) return error(res, 400, 'INVALID_OFFER');
+        patch.offer = b.offer;
       }
       if (b.discount_price !== undefined) {
         const d = b.discount_price ? Number(b.discount_price) : null;

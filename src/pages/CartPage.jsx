@@ -10,6 +10,7 @@ import { Trash2, Plus, Minus, ArrowRight, Truck, ShoppingBag, Tag } from 'lucide
 export function CartPage() {
   const {
     items,
+    savings,
     subtotal,
     shippingFee,
     totalAmount,
@@ -227,7 +228,7 @@ export function CartPage() {
             {/* Summary lines */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '24px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9375rem', color: 'var(--text-secondary)' }}>
-                <span>{t('cart.subtotal')}</span>
+                <span>{t('cart.subtotal')}{savings > 0 && <small style={{ display: 'block', color: '#a23c29' }}>구매 혜택 −{formatKRW(savings)} 적용</small>}</span>
                 <span>{formatKRW(subtotal)}</span>
               </div>
 

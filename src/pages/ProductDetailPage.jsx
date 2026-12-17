@@ -1,3 +1,4 @@
+import { offerSavings } from '../utils/offers.js';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useRoute, useLocation, Link } from 'wouter';
 import { useLanguage } from '../context/LanguageContext.jsx';
@@ -39,6 +40,7 @@ export function ProductDetailPage() {
   const [selectedSize, setSelectedSize] = useState('');
   const [selectedColor, setSelectedColor] = useState(null);
   const [selectedLength, setSelectedLength] = useState('');
+  const [secondId, setSecondId] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState('details');
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
@@ -54,6 +56,7 @@ export function ProductDetailPage() {
       setSelectedSize('');
       setSelectedColor(null);
       setSelectedLength('');
+      setSecondId('');
       setQuantity(1);
       setRelated([]);
       try {
@@ -268,8 +271,22 @@ return null;
 
 
 
+  const offer = product.offer;
+  const pair = offer?.type === 'bogo';
+  const stockLeft = v => (v?.stock || 0) - (v?.reserved || 0);
+  const options = pair ? variants.filter(v => v.active !== false && stockLeft(v) >= (v.id === currentVariant?.id ? 2 : 1)) : [];
+  const second = options.find(v => v.id === secondId) || options.find(v => v.id === currentVariant?.id) || options[0];
+  const limit = pair ? (second?.id === currentVariant?.id
+    ? Math.floor(stockLeft(currentVariant) / 2)
+    : Math.min(stockLeft(currentVariant), stockLeft(second))) : stockLeft(currentVariant);
+  const preview = [{ product_id: product.id, offer, unit_price: finalPrice, quantity }];
+  if (second) preview.push({ product_id: product.id, offer, unit_price: Math.max(1, basePrice + (second.price_delta || 0)), quantity });
+  const gross = preview.reduce((sum, line) => sum + line.quantity * line.unit_price, 0);
+  const savings = offerSavings(preview);
+
+  const unavailable = !isVariantAvailable(selectedColor, selectedSize) || product.stock <= 0 || quantity > limit;
   const handleAddToCart = () => {
-    if (addToCart(product, selectedSize, selectedColor, quantity, selectedLength) !== false) {
+    if (addToCart(product, selectedSize, selectedColor, quantity, selectedLength, second) !== false) {
       openCart();
     }
   };
@@ -277,7 +294,7 @@ return null;
   // Buy Now must never mutate the cart: it starts a one-off checkout for the
   // selected option only (same model as Shopify/Amazon/Coupang "바로구매").
   const handleBuyNow = () => {
-    if (!startBuyNow(product, selectedSize, selectedColor, quantity, selectedLength)) return;
+    if (!startBuyNow(product, selectedSize, selectedColor, quantity, selectedLength, second)) return;
     setLocation('/checkout?mode=buynow');
   };
 
@@ -635,10 +652,36 @@ return null;
               </div>
             )}
 
+            {offer && <section style={{ background: '#f7f6f3', padding: 16, borderRadius: 6, fontSize: 14 }}>
+              {pair ? <>
+                <label htmlFor="second-option"><strong>1+1 · 두 번째 상품 선택</strong></label>
+                <select id="second-option" value={second?.id || ''} disabled={!second}
+                  onChange={e => { setSecondId(e.target.value); setQuantity(1); }}
+                  style={{ display: 'block', width: '100%', margin: '12px 0', padding: 10, background: 'white', border: '1px solid #ccc' }}>
+                  {!second && <option value="">선택 가능한 옵션 없음</option>}
+                  {options.map(v => <option key={v.id} value={v.id}>
+                    {[v.color, v.size, v.length_type].filter(Boolean).join(' / ')} · {formatKRW(Math.max(1, basePrice + (v.price_delta || 0)))}
+                  </option>)}
+                </select>
+                <small>2개당 가격이 낮은 상품 1개가 무료입니다.</small>
+              </> : <>
+                <strong>수량별 할인</strong>
+                <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+                  {offer.rates.map((rate, i) => <button key={i} type="button" disabled={limit < i + 2}
+                    onClick={() => setQuantity(i + 2)}
+                    aria-pressed={Math.min(quantity, 4) === i + 2}
+                    style={{ flex: 1, padding: 10, border: '1px solid #ddd', borderRadius: 4,
+                      background: Math.min(quantity, 4) === i + 2 ? '#18181b' : 'white',
+                      color: limit < i + 2 ? '#aaa' : Math.min(quantity, 4) === i + 2 ? 'white' : '#18181b' }}>
+                    {i + 2}개{i === 2 && '+'}<br/><b>{rate}%</b>
+                  </button>)}
+                </div>
+              </>}
+            </section>}
             {/* Quantity Selector */}
             <div>
               <span style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: '#18181b', marginBottom: '8px' }}>
-                수량
+                {pair ? "세트 수량 (1세트 = 2개)" : "수량"}
               </span>
               <div
                 style={{
@@ -661,7 +704,7 @@ return null;
                 </span>
                 <button
                   type="button"
-                  onClick={() => setQuantity(Math.min(quantity + 1, Math.max(1, (currentVariant?.stock ?? 1) - (currentVariant?.reserved ?? 0))))}
+                  onClick={() => setQuantity(Math.min(quantity + 1, Math.max(1, limit)))}
                   style={{ padding: '8px 14px', background: 'none', border: 'none', cursor: 'pointer', color: '#52525b' }}
                 >
                   <Plus size={14} />
@@ -669,8 +712,13 @@ return null;
               </div>
             </div>
 
+            {offer && quantity <= limit && <div aria-live="polite" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <span>총 {quantity * (pair ? 2 : 1)}개</span>
+              <span>{savings > 0 && <del style={{ color: '#777', marginRight: 10 }}>{formatKRW(gross)}</del>}
+                <strong style={{ fontSize: 20 }}>{formatKRW(gross - savings)}</strong></span>
+            </div>}
             {/* Variant-aware out of stock warning */}
-            {(!isVariantAvailable(selectedColor, selectedSize) || product?.stock <= 0) && (
+            {unavailable && (
               <div
                 style={{
                   backgroundColor: '#fee2e2',
@@ -685,7 +733,7 @@ return null;
                   gap: '8px',
                 }}
               >
-                <span>⚠️ 선택한 옵션은 현재 일시 품절 상태입니다.</span>
+                <span>{limit > 0 ? '선택한 옵션의 재고에 맞게 수량을 줄여주세요.' : '선택한 옵션은 현재 일시 품절 상태입니다.'}</span>
               </div>
             )}
 
@@ -693,7 +741,7 @@ return null;
             <div style={{ display: 'flex', gap: '10px', marginTop: '12px' }}>
               <button
                 type="button"
-                disabled={!isVariantAvailable(selectedColor, selectedSize) || product?.stock <= 0}
+                disabled={unavailable}
                 onClick={handleAddToCart}
                 style={{
                   flex: 1,
@@ -701,22 +749,22 @@ return null;
                   fontSize: '0.875rem',
                   fontWeight: 600,
                   letterSpacing: '0.04em',
-                  backgroundColor: (!isVariantAvailable(selectedColor, selectedSize) || product?.stock <= 0) ? '#f4f4f5' : '#ffffff',
-                  color: (!isVariantAvailable(selectedColor, selectedSize) || product?.stock <= 0) ? '#a1a1aa' : '#18181b',
-                  border: (!isVariantAvailable(selectedColor, selectedSize) || product?.stock <= 0) ? '1px solid #d4d4d8' : '1.5px solid #18181b',
+                  backgroundColor: unavailable ? '#f4f4f5' : '#ffffff',
+                  color: unavailable ? '#a1a1aa' : '#18181b',
+                  border: unavailable ? '1px solid #d4d4d8' : '1.5px solid #18181b',
                   borderRadius: '2px',
-                  cursor: (!isVariantAvailable(selectedColor, selectedSize) || product?.stock <= 0) ? 'not-allowed' : 'pointer',
+                  cursor: unavailable ? 'not-allowed' : 'pointer',
                   transition: 'all 0.15s ease',
                 }}
               >
-                {(!isVariantAvailable(selectedColor, selectedSize) || product?.stock <= 0)
+                {unavailable
                   ? '품절'
                   : '장바구니 담기'}
               </button>
 
               <button
                 type="button"
-                disabled={!isVariantAvailable(selectedColor, selectedSize) || product?.stock <= 0}
+                disabled={unavailable}
                 onClick={handleBuyNow}
                 style={{
                   flex: 1,
@@ -724,15 +772,15 @@ return null;
                   fontSize: '0.875rem',
                   fontWeight: 600,
                   letterSpacing: '0.04em',
-                  backgroundColor: (!isVariantAvailable(selectedColor, selectedSize) || product?.stock <= 0) ? '#e4e4e7' : '#18181b',
-                  color: (!isVariantAvailable(selectedColor, selectedSize) || product?.stock <= 0) ? '#a1a1aa' : '#ffffff',
-                  border: (!isVariantAvailable(selectedColor, selectedSize) || product?.stock <= 0) ? '1px solid #d4d4d8' : '1.5px solid #18181b',
+                  backgroundColor: unavailable ? '#e4e4e7' : '#18181b',
+                  color: unavailable ? '#a1a1aa' : '#ffffff',
+                  border: unavailable ? '1px solid #d4d4d8' : '1.5px solid #18181b',
                   borderRadius: '2px',
-                  cursor: (!isVariantAvailable(selectedColor, selectedSize) || product?.stock <= 0) ? 'not-allowed' : 'pointer',
+                  cursor: unavailable ? 'not-allowed' : 'pointer',
                   transition: 'all 0.15s ease',
                 }}
               >
-                {(!isVariantAvailable(selectedColor, selectedSize) || product?.stock <= 0)
+                {unavailable
                   ? '품절'
                   : '바로 구매하기'}
               </button>

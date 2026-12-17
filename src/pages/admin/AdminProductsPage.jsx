@@ -1,3 +1,4 @@
+import { validOffer } from '../../utils/offers.js';
 import { sanitizeDetailBlocks } from '../../utils/detailBlocks.js';
 import React, { useState, useEffect, useMemo } from 'react';
 import { AdminLayout } from '../../components/admin/AdminLayout.jsx';
@@ -118,6 +119,7 @@ export function AdminProductsPage() {
     description_ko: '',
     material_ko: '',
     price: '',
+    offer: null,
     discount_price: '',
     gender: 'women',
     is_new: true,
@@ -361,6 +363,7 @@ export function AdminProductsPage() {
       description_ko: '',
       material_ko: '100% 코튼',
       price: '',
+      offer: null,
       discount_price: '',
       gender: 'women',
       is_new: true,
@@ -403,6 +406,7 @@ export function AdminProductsPage() {
       description_ko: p.description_ko || p.description || '',
       material_ko: p.material_ko || p.material || '',
       price: p.price || '',
+      offer: p.offer ?? null,
       discount_price: p.discount_price || '',
       gender: ['men', 'women', 'unisex'].includes(p.gender) ? p.gender : 'women',
       is_new: Boolean(p.is_new),
@@ -504,6 +508,10 @@ export function AdminProductsPage() {
     }
     // Pre-flight mirrors the backend guards so fixable input mistakes show a
     // named message without a wasted round trip.
+    if (!validOffer(formData.offer)) {
+      showToast('할인율을 1~99% 사이의 정수로, 수량이 늘수록 같거나 더 높게 설정해주세요.', 'error');
+      return;
+    }
     const preflight = validateProductForm(formData);
     if (!preflight.ok) {
       showToast(productErrorText(preflight.code), 'error');
@@ -1320,6 +1328,31 @@ export function AdminProductsPage() {
                     />
                   </div>
                 </div>
+
+                <section style={{ padding: 16, background: '#f7f7f8', borderRadius: 8 }}>
+                  <label className="form-label" htmlFor="offer">구매 혜택</label>
+                  <select className="form-input" id="offer" value={formData.offer?.type || ''}
+                    onChange={({ target: { value } }) => setFormData({ ...formData,
+                      offer: value === 'volume' ? { type: value, rates: [10, 20, 30] } : value ? { type: value } : null
+                    })}>
+                    <option value="">혜택 없음</option>
+                    <option value="volume">수량별 할인</option>
+                    <option value="bogo">1+1 이벤트</option>
+                  </select>
+                  {formData.offer?.type === 'volume' && <div style={{ display: 'flex', gap: 12, marginTop: 12 }}>
+                    {formData.offer.rates.map((rate, i) => (
+                      <label key={i} style={{ flex: 1, minWidth: 0 }}>{i + 2}개{i === 2 && ' 이상'} (%)
+                        <input className="form-input" type="number" min="1" max="99" required value={rate}
+                          onChange={e => setFormData({ ...formData, offer: { type: 'volume',
+                            rates: formData.offer.rates.map((n, j) => i === j ? (e.target.value === '' ? '' : Number(e.target.value)) : n)
+                          } })} />
+                      </label>
+                    ))}
+                  </div>}
+                  {formData.offer && <p style={{ fontSize: 13, marginTop: 10 }}>
+                    같은 상품의 모든 옵션을 합산합니다. {formData.offer.type === 'bogo' ? '2개당 낮은 가격의 상품 1개가 무료입니다.' : '할인가가 있으면 할인가 기준으로 적용됩니다.'}
+                  </p>}
+                </section>
 
                 {/* 4. Material & Description */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '16px' }}>
