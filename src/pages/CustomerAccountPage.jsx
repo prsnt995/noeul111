@@ -1,3 +1,4 @@
+import { productOffer } from '../utils/offers.js';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation, Link } from 'wouter';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -708,7 +709,7 @@ export function CustomerAccountPage() {
 
                       <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
                         <button
-                          onClick={() => addToCart(item, item.sizes?.[0] || 'FREE', item.colors?.[0])}
+                          onClick={() => productOffer(item)?.type === 'mix' ? setLocation('/product/' + (item.slug || item.id)) : addToCart(item, item.sizes?.[0] || 'FREE', item.colors?.[0])}
                           className="btn-primary"
                           style={{ flex: 1, padding: '10px', fontSize: '0.8125rem' }}
                         >

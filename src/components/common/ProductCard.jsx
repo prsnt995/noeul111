@@ -1,3 +1,4 @@
+import { productTitle } from '../../utils/productTitle.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useLanguage } from '../../context/LanguageContext.jsx';
@@ -22,7 +23,7 @@ export function ProductCard({ product, variant = 'classic', eager = false }) {
     const others = baseImages.filter(url => !colorUrls.includes(url));
     return [...colorUrls, ...others].slice(0, 3);
   }, [baseImages, swatchColor, product]);
-  const name = product?.name_ko || product?.name || product?.name_en || '';
+  const name = productTitle(product);
   const swatches = Array.isArray(product.colors) ? product.colors : [];
   const colorCount = swatches.length;
   const colorSuffix = colorCount >= 2 ? t('product.color_count', { count: colorCount }) : '';

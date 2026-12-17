@@ -1,3 +1,4 @@
+import { productTitle } from '../../utils/productTitle.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useLanguage } from '../../context/LanguageContext.jsx';
@@ -209,7 +210,7 @@ export function QuickSearch({ isOpen, onClose }) {
                         {product.category_name_ko || product.category_name || product.category_name_en}
                       </span>
                       <h4 style={{ fontSize: '0.9375rem', fontWeight: 600, margin: '2px 0' }}>
-                        {product.name_ko || product.name || product.name_en}
+                        {productTitle(product)}
                       </h4>
                       <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                         <span style={{ fontWeight: 700, fontSize: '0.875rem', color: 'var(--accent-sunset)' }}>

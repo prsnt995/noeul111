@@ -1,5 +1,6 @@
+import { checkoutRewards } from '../src/utils/rewards.js';
 import { calculateShippingFee, shippingPolicy } from '../src/utils/shipping.js';
-import { checkoutSavings } from '../src/utils/offers.js';
+import { checkoutSavings, incompleteBundle } from '../src/utils/offers.js';
 import { POLICY_VERSION, business as verifiedBusiness } from '../src/config/business.js';
 import 'dotenv/config';
 import path from 'node:path';
@@ -1164,6 +1165,13 @@ async function hasBestRank() { if (bestRankColumn === true) return true; if (bes
 // A claimed coupon must belong to the buyer: user_coupons(user_id, coupon_code)
 // with status active. Prevents code-guessing discounts (P0).
 async function ownsCoupon(userId, code) { try { const { data } = await database().from('user_coupons').select('id').eq('user_id', userId).eq('coupon_code', code).eq('status', 'active').maybeSingle(); return !!data; } catch { return false; } }
+// The database RPC is the feature gate during a rolling deployment.
+async function rewardBalance(userId) {
+  const {data, error: err} = await database().rpc('reward_balance', {p_user_id: userId});
+  if (err && ['PGRST202', '42883'].includes(err.code)) return null;
+  if (err || !Number.isSafeInteger(data) || data < 0) throw err || new Error('REWARDS_UNAVAILABLE');
+  return data;
+}
 app.post('/api/v1/checkout/quote', authenticate, quoteLimiter, async (req, res) => {
   try {
     const { items, coupon_code } = req.body;
@@ -1176,6 +1184,7 @@ app.post('/api/v1/checkout/quote', authenticate, quoteLimiter, async (req, res) 
       .select('*,products(*,categories(slug))')
       .in('id', ids);
     if (!variants || variants.length !== ids.length) return error(res, 404, 'VARIANT_UNAVAILABLE');
+    if (incompleteBundle(items, variants)) return error(res, 400, 'BUNDLE_INCOMPLETE');
     let subtotal = 0;
     const lines = [];
     for (const [variantId, totalQty] of demand) {
@@ -1211,7 +1220,10 @@ app.post('/api/v1/checkout/quote', authenticate, quoteLimiter, async (req, res) 
     }
     const shipCfg = await getShippingConfig();
     const shippingFee = calculateShippingFee(items, variants, shipCfg, subtotal, discount);
-    const quoted = subtotal - discount + shippingFee;
+    const balance = await rewardBalance(req.locals.session.user_id);
+    if (balance === null && req.body.use_points) return error(res, 409, 'REWARDS_UNAVAILABLE');
+    const rewards = balance === null ? null : checkoutRewards(subtotal - discount, balance, req.body.use_points === true);
+    const quoted = subtotal - discount + shippingFee - (rewards?.points_used || 0);
     if (quoted < 1) return error(res, 400, 'MINIMUM_AMOUNT');
     res.json({
       success: true,
@@ -1221,6 +1233,7 @@ app.post('/api/v1/checkout/quote', authenticate, quoteLimiter, async (req, res) 
         discount,
         shipping: shippingFee,
         amount: quoted,
+        ...(rewards ? { ...rewards, points_balance: balance } : {}),
         items: lines,
         coupon: discount > 0 ? 'applied' : null,
         coupon_reason: couponReason,
@@ -1242,8 +1255,10 @@ app.post('/api/v1/orders', authenticate, checkoutLimiter, async (req, res) => {
     const invalid = validateOrderLines(items);
     if (invalid) return error(res, 400, invalid);
 
+    const points = req.body.points_used ?? 0;
+    if (!Number.isSafeInteger(points) || points < 0) return error(res, 400, 'INVALID_POINTS');
     /* Idempotency check */
-    const requestHash = createHash('sha256').update(JSON.stringify({ items, coupon_code: coupon_code || null, address: address || null, terms_version })).digest('hex');
+    const requestHash = createHash('sha256').update(JSON.stringify({ items, coupon_code: coupon_code || null, address: address || null, terms_version, ...(points ? {points} : {}) })).digest('hex');
     const { data: existing } = await database().from('orders').select('*').eq('user_id', s.user_id).eq('idempotency_key', idempotencyKey).maybeSingle();
     if (existing) {
       if (existing.request_hash === requestHash) return res.json({ success: true, data: existing, duplicated: true });
@@ -1255,6 +1270,7 @@ app.post('/api/v1/orders', authenticate, checkoutLimiter, async (req, res) => {
     const ids = [...demand.keys()];
     const { data: variants } = await database().from('product_variants').select('*,products(*,categories(slug))').in('id', ids);
     if (!variants || variants.length !== ids.length) return error(res, 404, 'VARIANT_UNAVAILABLE');
+    if (incompleteBundle(items, variants)) return error(res, 400, 'BUNDLE_INCOMPLETE');
     let subtotal = 0;
     const lines = [];
     for (const [variantId, totalQty] of demand) {
@@ -1286,7 +1302,11 @@ app.post('/api/v1/orders', authenticate, checkoutLimiter, async (req, res) => {
     }
     const shipCfg = await getShippingConfig();
     const shippingFee = calculateShippingFee(items, variants, shipCfg, subtotal, discount);
+    const balance = await rewardBalance(s.user_id);
+    if (points > (balance ?? 0) || points > subtotal - discount - 1) return error(res, 409, 'INVALID_POINTS');
+    discount += points;
     const amount = subtotal - discount + shippingFee;
+    if (req.body.amount !== undefined && req.body.amount !== amount) return error(res, 409, 'PRICE_CHANGED');
     if (amount < 1) return error(res, 400, 'MINIMUM_AMOUNT');
     const number = `NE${Date.now().toString(36).toUpperCase()}${random().slice(2, 8).toUpperCase()}`;
 
@@ -1299,7 +1319,8 @@ app.post('/api/v1/orders', authenticate, checkoutLimiter, async (req, res) => {
     if (consentError) throw consentError;
 
     /* P0 atomic placement: tryPlaceOrderRpc calls app.place_order with fallback */
-    const tryPlaceOrderRpc = () => database().rpc('place_order', {
+    const tryPlaceOrderRpc = () => database().rpc(balance === null ? 'place_order' : 'place_reward_order', {
+      ...(balance === null ? {} : { p_points: points }),
       p_user_id: s.user_id,
       p_order_number: number,
       p_idempotency_key: idempotencyKey,
@@ -1332,7 +1353,9 @@ app.post('/api/v1/orders', authenticate, checkoutLimiter, async (req, res) => {
       // Production must use the atomic RPC: the JS fallback reserves stock and
       // coupons without row locks, so concurrent checkouts could oversell.
       // Fail closed instead of silently degrading data integrity.
+      if (msg.includes('INSUFFICIENT_POINTS')) return error(res, 409, 'INSUFFICIENT_POINTS');
       if (production) throw rpcErr;
+      if (balance !== null) throw rpcErr;
       console.warn('[place_order] RPC failed, using resilient direct placement:', msg);
       const { data: ord, error: oErr } = await database().from('orders').insert({
         user_id: s.user_id,

@@ -1,5 +1,6 @@
+import { productTitle } from '../utils/productTitle.js';
 import { FREE_SHIPPING, shippingPolicy as normalizeShipping } from '../utils/shipping.js';
-import { offerSavings } from '../utils/offers.js';
+import { offerSavings, productOffer } from '../utils/offers.js';
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { useToast } from './ToastContext.jsx';
 import { api } from '../utils/api.js';
@@ -74,10 +75,10 @@ function buildLine(product, size, color, quantity = 1, length = null) {
       id: cartItemId,
       variant_id,
       product_id: product.id,
-      offer: product.offer,
+      offer: productOffer(product),
       category: product.categories?.slug || product.category || product.subcategory || '',
       sku: variant_sku,
-      name_ko: product.name_ko,
+      name_ko: productTitle(product),
       name_en: product.name_en,
       price: product.price,
       discount_price: product.discount_price,
@@ -114,7 +115,7 @@ export function CartProvider({ children }) {
         localStorage.removeItem(STORAGE_KEY);
         return [];
       }
-      return Array.isArray(parsed) ? parsed : [];
+      return Array.isArray(parsed) ? parsed.map(item => ({ ...item, offer: productOffer(item) })) : [];
     } catch {
       return [];
     }
@@ -172,13 +173,21 @@ export function CartProvider({ children }) {
     const first = buildLine(product, size, color, quantity, length);
     if (!first.ok) return first;
     const line = first.line;
-    if (second) {
-      const extra = buildLine(product, second.size, second.color, quantity, second.length_type);
-      if (!extra.ok) return extra;
-      if (extra.line.id === line.id) line.quantity += extra.line.quantity;
-      else line.extra = extra.line;
+    const picks = Array.isArray(second) ? second : [second].filter(Boolean);
+    if (productOffer(product)?.type === 'mix' && !picks.length) {
+      return { ok: false, message: '상품 페이지에서 두 가지 색상을 선택해 주세요.' };
     }
-    for (const part of [line, line.extra].filter(Boolean)) {
+    const parts = [line];
+    for (const v of picks) {
+      const extra = buildLine(product, v.size, v.color, quantity, v.length_type);
+      if (!extra.ok) return extra;
+      if (extra.line.variant_id !== v.id) return { ok: false, message: '옵션을 다시 선택해 주세요.' };
+      const match = parts.find(p => p.id === extra.line.id);
+      if (match) match.quantity += extra.line.quantity;
+      else parts.push(extra.line);
+    }
+    line.extras = parts.slice(1);
+    for (const part of parts) {
       const existing = inCart ? items.find(i => i.id === part.id)?.quantity || 0 : 0;
       if (existing + part.quantity > part.max_stock) {
         return { ok: false, message: '선택한 옵션의 재고가 부족합니다. 수량을 확인해주세요.' };
@@ -195,10 +204,10 @@ export function CartProvider({ children }) {
       return false;
     }
 
-    const { extra, ...first } = line;
+    const { extras, ...first } = line;
     setItems(prev => {
-      const next = prev.map(item => item.product_id === product.id ? { ...item, offer: product.offer } : item);
-      for (const part of [first, extra].filter(Boolean)) {
+      const next = prev.map(item => item.product_id === product.id ? { ...item, offer: productOffer(product) } : item);
+      for (const part of [first, ...extras]) {
         const index = next.findIndex(item => item.id === part.id);
         if (index < 0) next.push(part);
         else next[index] = { ...part, quantity: next[index].quantity + part.quantity };
@@ -206,7 +215,7 @@ export function CartProvider({ children }) {
       return next;
     });
 
-    const prodName = product.name_ko || product.name || product.name_en || '상품';
+    const prodName = productTitle(product) || '상품';
     showToast(`[${prodName}] 상품이 장바구니에 담겼습니다.`, 'success');
     return true;
   };
@@ -255,6 +264,8 @@ export function CartProvider({ children }) {
   const clearAppliedCoupon = () => setAppliedCoupon(null);
 
   // Computations
+  const incompleteSet = items.find(line => line.offer?.type === 'mix' &&
+    items.reduce((count, other) => count + (line.product_id === other.product_id ? other.quantity : 0), 0) < 2);
   const savings = useMemo(() => offerSavings(items), [items]);
   const subtotal = useMemo(() => {
     return items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0) - savings;
@@ -302,6 +313,7 @@ export function CartProvider({ children }) {
         totalAmount,
         freeShippingRemaining,
         freeShippingProgress,
+        incompleteSet,
         freeShippingThreshold: shippingPolicy.threshold,
         isCartOpen,
         openCart,

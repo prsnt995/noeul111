@@ -27,7 +27,7 @@ export function CheckoutPage() {
   // Buy Now checks out the selected options and leaves the cart untouched.
   const isBuyNow = useMemo(() => new URLSearchParams(search || '').get('mode') === 'buynow', [search]);
   const items = useMemo(
-    () => (isBuyNow ? (buyNowItem?.extra ? [buyNowItem, buyNowItem.extra] : buyNowItem ? [buyNowItem] : []) : cartItems),
+    () => (isBuyNow ? (buyNowItem?.extras ? [buyNowItem, ...buyNowItem.extras] : buyNowItem?.extra ? [buyNowItem, buyNowItem.extra] : buyNowItem ? [buyNowItem] : []) : cartItems),
     [isBuyNow, buyNowItem, cartItems]
   );
   // Same option already in the cart is the exact case that used to inflate the
@@ -46,6 +46,7 @@ export function CheckoutPage() {
   const [paymentsEnabled, setPaymentsEnabled] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState(false);
+  const [usePoints, setUsePoints] = useState(false);
   const [quote, setQuote] = useState(null);
   const [quoteError, setQuoteError] = useState('');
   const [quoteRetry, setQuoteRetry] = useState(0);
@@ -145,7 +146,7 @@ export function CheckoutPage() {
     let active = true;
     setQuote(null); setQuoteError('');
     if (isLoggedIn && items.length && items.every(i => i.variant_id)) {
-      api.post('/checkout/quote', { items: items.map(i => ({ variant_id: i.variant_id, quantity: i.quantity })), coupon_code: appliedCoupon?.code || null })
+      api.post('/checkout/quote', { use_points: usePoints, items: items.map(i => ({ variant_id: i.variant_id, quantity: i.quantity })), coupon_code: appliedCoupon?.code || null })
         .then(r => {
           if (!active || !r.success) return;
           // A previously applied coupon can become invalid after cart changes;
@@ -156,10 +157,10 @@ export function CheckoutPage() {
           }
           setQuote(r.data);
         })
-        .catch(() => { if (active) setQuoteError('주문금액을 확인할 수 없습니다. 상품 재고와 로그인 상태를 확인해주세요.'); });
+        .catch(err => { if (active) setQuoteError(err?.code === 'BUNDLE_INCOMPLETE' ? '1+1 상품은 색상을 두 개 선택해 주세요.' : '주문금액을 확인할 수 없습니다. 상품 재고와 로그인 상태를 확인해주세요.'); });
     }
     return () => { active = false; };
-  }, [items, isLoggedIn, quoteRetry, appliedCoupon?.code]);
+  }, [items, isLoggedIn, quoteRetry, usePoints, appliedCoupon?.code]);
 
   const submit = async e => {
     e.preventDefault();
@@ -193,7 +194,7 @@ export function CheckoutPage() {
           console.error('Save address failed:', err);
         }
       }
-      const quoteRes = await api.post('/checkout/quote', { items: items.map(i => ({ variant_id: i.variant_id, quantity: i.quantity })), coupon_code: appliedCoupon?.code || null, address: form, utm_params },);
+      const quoteRes = await api.post('/checkout/quote', { use_points: usePoints, items: items.map(i => ({ variant_id: i.variant_id, quantity: i.quantity })), coupon_code: appliedCoupon?.code || null, address: form, utm_params },);
       if (!quoteRes.success) throw new Error('Quote failed');
       // If a quote was already shown, make sure the amount still matches. When
       // no quote loaded yet (slow/failed initial request) just adopt this one.
@@ -254,7 +255,13 @@ export function CheckoutPage() {
     <form onSubmit={submit} noValidate>
     <section className="checkout-panel"><h2>주문 상품과 결제금액</h2>
       {items.map(i => <p key={i.id}>{i.name_ko || i.name_en} · {i.size} / {i.color_ko || i.color_en} · {i.quantity}개</p>)}
+      {quote?.points_balance != null && <div style={{ background: '#f8f5f1', padding: 16, marginBlock: 12 }}>
+        <label><input type="checkbox" checked={usePoints} disabled={!quote.points_balance || submitting}
+          onChange={e => setUsePoints(e.target.checked)} /> 보유 포인트 사용 · {quote.points_balance.toLocaleString('ko-KR')}P</label>
+        <p style={{ marginTop: 8 }}>{quote.points_earned ? '결제 후 900P 적립 예정' : '실결제 상품 금액 50,000원 이상 구매 시 900P 적립'} · 1P = 1원</p>
+      </div>}
       {quote ? <dl>
+        {quote.points_used > 0 && <><dt>포인트 사용</dt><dd>−{quote.points_used.toLocaleString('ko-KR')}원</dd></>}
         <dt>상품금액</dt><dd>{(quote.subtotal + (quote.offer_discount || 0)).toLocaleString('ko-KR')}원</dd>
         {quote.offer_discount > 0 && <><dt>구매 혜택</dt><dd>−{quote.offer_discount.toLocaleString('ko-KR')}원</dd></>}
         <dt>쿠폰 할인</dt><dd>−{quote.discount.toLocaleString('ko-KR')}원</dd>
@@ -367,7 +374,7 @@ export function CheckoutPage() {
         <span>이용약관 및 주문 조건(배송·취소·반품 안내)을 확인했으며 이에 동의합니다.</span>
       </label>
     </section>
-    <button type="submit" disabled={submitting || missingVariant || items.length === 0} style={{ width: '100%', padding: 10, marginTop: 16, backgroundColor: '#166534', color: '#ffffff', border: 'none', borderRadius: 6, fontSize: 14, fontWeight: 600, opacity: submitting || missingVariant || items.length === 0 ? 0.6 : 1, cursor: submitting || missingVariant || items.length === 0 ? 'not-allowed' : 'pointer' }}>{submitting ? '처리 중…' : isBuyNow ? '바로 구매 확정하기' : '주문 확정하기'}</button>
+    <button type="submit" disabled={!quote || submitting || missingVariant || items.length === 0} style={{ width: '100%', padding: 10, marginTop: 16, backgroundColor: '#166534', color: '#ffffff', border: 'none', borderRadius: 6, fontSize: 14, fontWeight: 600, opacity: submitting || missingVariant || items.length === 0 ? 0.6 : 1, cursor: submitting || missingVariant || items.length === 0 ? 'not-allowed' : 'pointer' }}>{submitting ? '처리 중…' : isBuyNow ? '바로 구매 확정하기' : '주문 확정하기'}</button>
     </form>
   </main>;
 }

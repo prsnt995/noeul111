@@ -10,6 +10,7 @@ import { Trash2, Plus, Minus, ArrowRight, Truck, ShoppingBag, Tag } from 'lucide
 export function CartPage() {
   const {
     items,
+    incompleteSet,
     savings,
     subtotal,
     shippingFee,
@@ -254,7 +255,8 @@ export function CartPage() {
               </div>
             </div>
 
-            <button
+            {incompleteSet && <p role="status" style={{ paddingBlock: 12, color: '#853048' }}>{incompleteSet.name_ko} · 1+1 상품은 두 개 이상 선택해 주세요.</p>}
+            <button disabled={!!incompleteSet}
               onClick={() => setLocation('/checkout')}
               className="btn-primary btn-accent"
               style={{ width: '100%', padding: '16px', fontSize: '1.0625rem' }}

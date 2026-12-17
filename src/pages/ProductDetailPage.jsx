@@ -1,4 +1,5 @@
-import { offerSavings } from '../utils/offers.js';
+import { productTitle, productFeatures } from '../utils/productTitle.js';
+import { offerSavings, productOffer } from '../utils/offers.js';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRoute, useLocation, Link } from 'wouter';
 import { useLanguage } from '../context/LanguageContext.jsx';
@@ -35,6 +36,8 @@ export function ProductDetailPage() {
   const [selectedSize, setSelectedSize] = useState('');
   const [selectedColor, setSelectedColor] = useState(null);
   const [selectedLength, setSelectedLength] = useState('');
+  const [pickedFirst, setPickedFirst] = useState(false);
+  const [picks, setPicks] = useState(['']);
   const [secondId, setSecondId] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState('details');
@@ -52,6 +55,7 @@ export function ProductDetailPage() {
       setSelectedSize('');
       setSelectedColor(null);
       setSelectedLength('');
+      setPickedFirst(false); setPicks(['']);
       setSecondId('');
       setQuantity(1);
       setRelated([]);
@@ -89,6 +93,7 @@ export function ProductDetailPage() {
   // SEO: inject Product JSON-LD + fix canonical to the slug URL (audit P1-8).
   useEffect(() => {
     if (!product) return;
+    document.title = productTitle(product) + ' | NOEUL';
     const origin = 'https://www.noeul.me';
     const slug = product.slug || params?.id;
     const url = `${origin}/product/${encodeURIComponent(slug)}`;
@@ -101,11 +106,11 @@ export function ProductDetailPage() {
       const el = document.querySelector(sel);
       if (el) el.setAttribute('content', content);
     };
-    setMeta('meta[property="og:title"]', product.name_ko || product.name || 'NOEUL');
+    setMeta('meta[property="og:title"]', productTitle(product) + ' | NOEUL');
     setMeta('meta[property="og:description"]', (product.description_ko || '').slice(0, 160));
     setMeta('meta[property="og:url"]', url);
     setMeta('meta[property="og:image"]', product.images?.[0] || `${origin}/images/og-default.jpg`);
-    setMeta('meta[name="twitter:title"]', product.name_ko || product.name || 'NOEUL');
+    setMeta('meta[name="twitter:title"]', productTitle(product) + ' | NOEUL');
     setMeta('meta[name="twitter:description"]', (product.description_ko || '').slice(0, 160));
     // JSON-LD
     const id = 'jsonld-product';
@@ -114,7 +119,7 @@ export function ProductDetailPage() {
     script.textContent = JSON.stringify({
       '@context': 'https://schema.org',
       '@type': 'Product',
-      name: product.name_ko || product.name,
+      name: productTitle(product),
       description: product.description_ko || '',
       image: Array.isArray(product.images) ? product.images : [],
       sku: product.sku,
@@ -172,7 +177,7 @@ export function ProductDetailPage() {
   const colors = product && Array.isArray(product.colors) ? product.colors : [];
   const details = product?.details || {};
   const isWish = product ? isWishlisted(product.id) : false;
-  const productName = product ? (product.name_ko || product.name || product.name_en || '') : '';
+  const productName = productTitle(product);
   const variants = product ? (Array.isArray(product.variants) ? product.variants : Array.isArray(product.product_variants) ? product.product_variants : []) : [];
   // Price/URL may fall back to any same-color variant (older products), but
   // availability must match the exact color+size combo — unoffered combos
@@ -233,7 +238,7 @@ return null;
 
   // Material extraction
   const productMaterial =
-    product?.material ||
+    product?.material_ko || product?.material ||
     details.fabric_ko ||
     details.fabric ||
     '상품 상세 및 제품 라벨을 확인해주세요.';
@@ -261,7 +266,12 @@ return null;
 
 
 
-  const offer = product.offer;
+  const offer = productOffer(product);
+  const mix = offer?.type === 'mix';
+  const choices = picks.map(id => variants.find(v => v.id === id && v.active !== false));
+  const missing = mix && (!pickedFirst || choices.some(v => !v));
+  const availableFor = (v, index) => stockLeft(v) > choices.filter((c, i) => i !== index && c?.id === v.id).length +
+    Number(pickedFirst && currentVariant?.id === v.id);
   const pair = offer?.type === 'bogo';
   const stockLeft = v => (v?.stock || 0) - (v?.reserved || 0);
   const options = pair ? variants.filter(v => v.active !== false && stockLeft(v) >= (v.id === currentVariant?.id ? 2 : 1)) : [];
@@ -269,14 +279,17 @@ return null;
   const limit = pair ? (second?.id === currentVariant?.id
     ? Math.floor(stockLeft(currentVariant) / 2)
     : Math.min(stockLeft(currentVariant), stockLeft(second))) : stockLeft(currentVariant);
+  const selection = mix ? choices : second;
   const preview = [{ product_id: product.id, offer, unit_price: finalPrice, quantity }];
   if (second) preview.push({ product_id: product.id, offer, unit_price: Math.max(1, basePrice + (second.price_delta || 0)), quantity });
+  if (mix) choices.forEach(v => preview.push({ product_id: product.id, offer, quantity: 1, unit_price: Math.max(1, basePrice + (v?.price_delta || 0)) }));
   const gross = preview.reduce((sum, line) => sum + line.quantity * line.unit_price, 0);
   const savings = offerSavings(preview);
 
-  const unavailable = !isVariantAvailable(selectedColor, selectedSize) || product.stock <= 0 || quantity > limit;
+  const unavailable = missing || (mix && choices.some((v, i) => !availableFor(v, i))) || !isVariantAvailable(selectedColor, selectedSize) || product.stock <= 0 || quantity > limit;
   const handleAddToCart = () => {
-    if (addToCart(product, selectedSize, selectedColor, quantity, selectedLength, second) !== false) {
+    if (unavailable) return;
+    if (addToCart(product, selectedSize, selectedColor, quantity, selectedLength, selection) !== false) {
       openCart();
     }
   };
@@ -284,7 +297,8 @@ return null;
   // Buy Now must never mutate the cart: it starts a one-off checkout for the
   // selected option only (same model as Shopify/Amazon/Coupang "바로구매").
   const handleBuyNow = () => {
-    if (!startBuyNow(product, selectedSize, selectedColor, quantity, selectedLength, second)) return;
+    if (unavailable) return;
+    if (!startBuyNow(product, selectedSize, selectedColor, quantity, selectedLength, selection)) return;
     setLocation('/checkout?mode=buynow');
   };
 
@@ -419,8 +433,7 @@ return null;
                   color: '#8c8984',
                 }}
               >
-                {product.gender ? `${product.gender.toUpperCase()} • ` : ''}
-                {product.category || product.subcategory || 'COLLECTION'}
+                NOEUL &nbsp; / &nbsp; {product.categories?.slug || product.category || 'COLLECTION'}
               </span>
 
               <button
@@ -443,17 +456,12 @@ return null;
             </div>
 
             {/* Product Name */}
-            <h1
-              style={{
-                fontSize: '1.75rem',
-                fontWeight: 600,
-                color: '#18181b',
-                lineHeight: 1.3,
-                letterSpacing: '-0.02em',
-              }}
-            >
-              {productName}
-            </h1>
+            <div>
+              <h1 style={{ fontSize: 'clamp(1.35rem, 2vw, 1.7rem)', fontWeight: 500, letterSpacing: '-0.035em', lineHeight: 1.4, wordBreak: 'keep-all', margin: 0 }}>
+                {productName}
+              </h1>
+              {productFeatures(product) && <p style={{ margin: '8px 0 0', color: '#716960', fontSize: 14 }}>{productFeatures(product)}</p>}
+            </div>
 
             {/* Price */}
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px' }}>
@@ -494,7 +502,7 @@ return null;
               </div>
               <div>
                 <strong style={{ color: '#18181b' }}>{t('product.color_label')}:</strong>{' '}
-                {product.color || (colors[0]?.name_en || 'Black')}
+                {mix && !pickedFirst ? '—' : selectedColor?.name_ko || selectedColor?.name_en || product.color || '—'}
               </div>
             </div>
 
@@ -503,22 +511,22 @@ return null;
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                   <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#18181b' }}>
-                    {t('product.select_color')}
+                    {mix ? '01 · 첫 번째 색상 선택' : t('product.select_color')}
                   </span>
                   <span style={{ fontSize: '0.8125rem', color: '#71717a' }}>
-                    {selectedColor ? (selectedColor.name_ko || selectedColor.name || selectedColor.name_en || '') : ''}
+                    {mix && !pickedFirst ? '선택 필수' : selectedColor ? (selectedColor.name_ko || selectedColor.name || selectedColor.name_en || '') : ''}
                   </span>
                 </div>
                 <div style={{ display: 'flex', gap: '8px', flexWrap:'wrap' }}>
                   {colors.map((c, idx) => {
-                    const isSelected = selectedColor?.name === c.name || selectedColor?.hex === c.hex;
+                    const isSelected = (!mix || pickedFirst) && !!selectedColor && selectedColor === c;
                     const available = isVariantAvailable(c, selectedSize);
                     return (
                       <button
                         key={idx}
                         type="button"
                         disabled={!available}
-                        onClick={() => { if(available) setSelectedColor(c); }}
+                        aria-pressed={isSelected} onClick={() => { if(available) { setSelectedColor(c); setPickedFirst(true); } }}
                         title={`${c.name_ko || c.name || c.name_en}${!available ? ' (품절)' : ''}${getVariant(c, selectedSize)?.price_delta ? ` +${formatKRW(getVariant(c, selectedSize).price_delta)}` : ''}`}
                         aria-label={`${c.name_ko || c.name || c.name_en}${!available ? ' 품절' : ''}`}
                         style={{
@@ -642,7 +650,32 @@ return null;
               </div>
             )}
 
-            {offer && <section style={{ background: '#f7f6f3', padding: 16, borderRadius: 6, fontSize: 14 }}>
+            {mix && <section style={{ background: '#f8f5f1', padding: 16, borderRadius: 6 }}>
+              {picks.map((id, i) => <React.Fragment key={i}>
+                <label style={{ display: 'grid', gap: 6, marginBottom: 12, fontSize: 14 }}>
+                  <b>{i === 0 ? '02 · 두 번째 색상 선택  /  FREE' : '추가 ' + i + ' · 색상 선택'}</b>
+                  <select value={id} required style={{ width: '100%', padding: 12, background: 'white', border: '1px solid #d8d2cd', borderRadius: 4 }}
+                    onChange={e => setPicks(picks.map((old, k) => k === i ? e.target.value : old))}>
+                    <option value="">색상을 선택해 주세요</option>
+                    {variants.filter(v => v.active !== false).map(v => <option key={v.id} value={v.id} disabled={!availableFor(v, i)}>
+                      {[v.color, v.size, v.length_type].filter(Boolean).join(' / ')}{!availableFor(v, i) && ' (재고 부족)'}
+                    </option>)}
+                  </select>
+                </label>
+                {i === 0 && <>
+                  <p style={{ fontSize: 13 }}>추가 상품에만 할인 적용 · 상품별 1개 무료</p>
+                  <div style={{ display: 'flex', gap: 4, margin: '10px 0 16px' }}>
+                    {[0,1,2,3,4].map(k => <button type="button" key={k} aria-pressed={picks.length === k + 1}
+                      onClick={() => setPicks(Array.from({length:k+1}, (_, j) => picks[j] || ''))}
+                      style={{ flex:1, padding:'10px 0', border:'1px solid #ded7d2', borderRadius:4, fontSize:13, background:picks.length === k+1 ? '#763746':'white', color:picks.length === k+1 ? 'white':'#25211f' }}>
+                      {k ? '+' + k : '기본'}<br/><b>{k ? k*5 + '%' : '1+1'}</b>
+                    </button>)}
+                  </div>
+                </>}
+              </React.Fragment>)}
+              {missing && <small role="status">각 상품의 색상을 선택해 주세요.</small>}
+            </section>}
+            {offer && !mix && <section style={{ background: '#f7f6f3', padding: 16, borderRadius: 6, fontSize: 14 }}>
               {pair ? <>
                 <label htmlFor="second-option"><strong>1+1 · 두 번째 상품 선택</strong></label>
                 <select id="second-option" value={second?.id || ''} disabled={!second}
@@ -669,7 +702,7 @@ return null;
               </>}
             </section>}
             {/* Quantity Selector */}
-            <div>
+            {!mix && <div>
               <span style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: '#18181b', marginBottom: '8px' }}>
                 {pair ? "세트 수량 (1세트 = 2개)" : "수량"}
               </span>
@@ -700,15 +733,15 @@ return null;
                   <Plus size={14} />
                 </button>
               </div>
-            </div>
+            </div>}
 
             {offer && quantity <= limit && <div aria-live="polite" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <span>총 {quantity * (pair ? 2 : 1)}개</span>
+              <span>총 {mix ? 1 + picks.length : quantity * (pair ? 2 : 1)}개</span>
               <span>{savings > 0 && <del style={{ color: '#777', marginRight: 10 }}>{formatKRW(gross)}</del>}
                 <strong style={{ fontSize: 20 }}>{formatKRW(gross - savings)}</strong></span>
             </div>}
             {/* Variant-aware out of stock warning */}
-            {unavailable && (
+            {unavailable && !missing && (
               <div
                 style={{
                   backgroundColor: '#fee2e2',

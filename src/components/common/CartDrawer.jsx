@@ -11,6 +11,7 @@ export function CartDrawer() {
     items,
     isCartOpen,
     closeCart,
+    incompleteSet,
     savings,
     subtotal,
     shippingFee,
@@ -271,7 +272,8 @@ export function CartDrawer() {
               <span style={{ color: 'var(--accent-sunset)' }}>{formatKRW(totalAmount)}</span>
             </div>
 
-            <button
+            {incompleteSet && <p role="status" style={{ paddingBlock: 12, color: '#853048' }}>{incompleteSet.name_ko} · 1+1 상품은 두 개 이상 선택해 주세요.</p>}
+            <button disabled={!!incompleteSet}
               onClick={handleCheckout}
               className="btn-primary btn-accent"
               style={{ width: '100%', padding: '16px', fontSize: '1rem' }}

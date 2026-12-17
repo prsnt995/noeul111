@@ -1,3 +1,4 @@
+import { productTitle } from '../../utils/productTitle.js';
 import React, { useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { Heart, X } from 'lucide-react';
@@ -12,7 +13,7 @@ function CollectionItem({ item, product, english }) {
   const { toggleWishlist, isWishlisted } = useWishlist();
   const dialog = useRef(null);
   const saved = product && isWishlisted(product.id);
-  const name = english ? item.en : product?.name_ko || item.ko;
+  const name = english ? item.en : productTitle(product) || productTitle({ name: item.ko });
   const media = product?.media?.find(
     (image) => image.published !== false && image.color && image.url,
   );
