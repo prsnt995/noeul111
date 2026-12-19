@@ -1,4 +1,3 @@
-import { LoginLanding } from './LoginLanding.jsx';
 import React, { useState, useEffect } from 'react';
 import { useLocation, Link } from 'wouter';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -47,7 +46,7 @@ function friendlyAuthError(err) {
   return code || 'Something went wrong. Please try again.';
 }
 
-export function CustomerAuthPage({ landing = false }) {
+export function CustomerAuthPage() {
   const { isLoggedIn, loginWithGoogle, login, register, verifyRegister, checkEmail, resendRegisterOtp, cancelRegister, resetPassword } = useAuth();
   const { t } = useLanguage();
   const { showToast } = useToast();
@@ -137,7 +136,7 @@ export function CustomerAuthPage({ landing = false }) {
     try {
       await login(email.trim(), password);
       showToast('로그인되었습니다. 환영합니다!', 'success');
-      if (!landing) setLocation('/account');
+      setLocation('/account');
     } catch (err) {
       setErrorMsg(friendlyAuthError(err));
     } finally {
@@ -255,14 +254,6 @@ export function CustomerAuthPage({ landing = false }) {
   };
 
 
-
-  if (landing) {
-    return <LoginLanding
-      email={email} setEmail={setEmail} password={password} setPassword={setPassword}
-      onLogin={handleEmailLogin} onGoogle={handleGoogleSignIn}
-      busy={formLoading || googleLoading} errorMsg={errorMsg}
-    />;
-  }
 
   return (
     <div
