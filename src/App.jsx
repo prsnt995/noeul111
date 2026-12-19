@@ -3,7 +3,7 @@ import { Route, Switch, useLocation } from 'wouter';
 
 // Context Providers
 import { LanguageProvider } from './context/LanguageContext.jsx';
-import { AuthProvider } from './context/AuthContext.jsx';
+import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { CartProvider } from './context/CartContext.jsx';
 import { WishlistProvider } from './context/WishlistContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
@@ -127,6 +127,7 @@ function syncRouteMeta(pathname) {
 
 function AppContent() {
   const [location] = useLocation();
+  const { loading, isLoggedIn } = useAuth();
   const [searchOpen, setSearchOpen] = useState(false);
 
   // Check if current route is an admin page
@@ -135,6 +136,11 @@ function AppContent() {
   useEffect(() => {
     syncRouteMeta(location);
   }, [location]);
+
+  if (location === '/' && !isLoggedIn) {
+    if (loading) return <main className="noeul-entry" aria-busy="true" />;
+    return <CustomerAuthPage landing />;
+  }
 
   return (
     <div style={{ minHeight: '100vh', width: '100%', maxWidth: '100%', overflowX: 'clip', display: 'flex', flexDirection: 'column' }}>
