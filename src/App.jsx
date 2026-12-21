@@ -73,9 +73,9 @@ const withBoundary = (Comp) => (props) => (
 );
 
 const SITE_ORIGIN = 'https://www.noeul.me';
-const BASE_TITLE = 'NOEUL | 노을 - Contemporary Korean Fashion';
+const BASE_TITLE = 'NOEUL | 노을 공식 온라인 스토어';
 const PAGE_META = {
-  '/': ['NOEUL | 노을 - Contemporary Korean Fashion', '감각적인 실루엣과 미니멀리즘을 제안하는 프리미엄 서울 컨템포러리 패션 레이블, 노을.'],
+  '/': ['NOEUL | 노을 공식 온라인 스토어', '감각적인 실루엣과 미니멀리즘을 제안하는 프리미엄 서울 컨템포러리 패션 레이블, 노을.'],
   '/shop': ['쇼핑 | NOEUL 노을', '노을의 전체 컬렉션을 만나보세요.'],
   '/about': ['브랜드 소개 | NOEUL 노을', '노을이 추구하는 실루엣과 철학을 소개합니다.'],
   '/contact': ['고객센터 | NOEUL 노을', '주문, 배송, 교환 및 반품 문의를 남겨주세요.'],

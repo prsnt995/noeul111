@@ -120,7 +120,8 @@ describe('Related products — wiring', () => {
 
   it('storefront grid and sold-out badge need no changes', () => {
     const page = read('src/pages/ProductDetailPage.jsx');
-    expect(page.includes('YOU MAY ALSO LIKE')).toBe(true);
+    expect(page.includes('추천 코디')).toBe(true);
+    expect(page.includes('함께 매치하기 좋은 상품')).toBe(true);
     const card = read('src/components/common/ProductCard.jsx');
     expect(card.includes('sold_out')).toBe(true);
   });

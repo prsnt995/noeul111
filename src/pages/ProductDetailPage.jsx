@@ -1,6 +1,7 @@
 import { productTitle, productFeatures } from '../utils/productTitle.js';
 import { winterRate, krwOff } from '../utils/winter.js';
 import { offerSavings, productOffer } from '../utils/offers.js';
+import { categoryLabelKo, colorLabel, sizeLabel } from '../utils/storeLabels.js';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRoute, useLocation, Link } from 'wouter';
 import { useLanguage } from '../context/LanguageContext.jsx';
@@ -179,6 +180,8 @@ export function ProductDetailPage() {
   const details = product?.details || {};
   const isWish = product ? isWishlisted(product.id) : false;
   const productName = productTitle(product);
+  const categoryKey = product?.categories?.slug || product?.category || product?.subcategory || 'all';
+  const genderKey = ['men', 'women'].includes(product?.gender) ? product.gender : 'all';
   const variants = product ? (Array.isArray(product.variants) ? product.variants : Array.isArray(product.product_variants) ? product.product_variants : []) : [];
   // Price/URL may fall back to any same-color variant (older products), but
   // availability must match the exact color+size combo — unoffered combos
@@ -319,20 +322,20 @@ return null;
             gap: '6px',
           }}
         >
-          <Link href="/" style={{ textDecoration: 'none', color: '#8c8984' }}>HOME</Link>
+          <Link href="/" style={{ textDecoration: 'none', color: '#8c8984' }}>홈</Link>
           <ChevronRight size={12} />
           <Link
-            href={`/?gender=${product.gender || 'all'}`}
+            href={`/shop?gender=${genderKey}`}
             style={{ textDecoration: 'none', color: '#8c8984', textTransform: 'uppercase' }}
           >
-            {product.gender || 'ALL'}
+            {genderKey === 'women' ? '여성' : genderKey === 'men' ? '남성' : '전체'}
           </Link>
           <ChevronRight size={12} />
           <Link
-            href={`/?gender=${product.gender || 'all'}&category=${product.category || product.subcategory || 'all'}`}
+            href={`/shop?gender=${genderKey}&category=${encodeURIComponent(categoryKey)}`}
             style={{ textDecoration: 'none', color: '#8c8984', textTransform: 'capitalize' }}
           >
-            {product.category || product.subcategory || 'Collection'}
+            {categoryLabelKo(categoryKey)}
           </Link>
           <ChevronRight size={12} />
           <span style={{ color: '#18181b', fontWeight: 500 }}>{productName}</span>
@@ -436,7 +439,7 @@ return null;
                   color: '#8c8984',
                 }}
               >
-                NOEUL &nbsp; / &nbsp; {product.categories?.slug || product.category || 'COLLECTION'}
+                NOEUL &nbsp; / &nbsp; {categoryLabelKo(categoryKey)}
               </span>
 
               <button
@@ -505,7 +508,7 @@ return null;
               </div>
               <div>
                 <strong style={{ color: '#18181b' }}>{t('product.color_label')}:</strong>{' '}
-                {mix && !pickedFirst ? '—' : selectedColor?.name_ko || selectedColor?.name_en || product.color || '—'}
+                {mix && !pickedFirst ? '—' : colorLabel(selectedColor?.name_ko || selectedColor?.name_en || product.color || '—')}
               </div>
             </div>
 
@@ -517,7 +520,7 @@ return null;
                     {mix ? '01 · 첫 번째 색상 선택' : t('product.select_color')}
                   </span>
                   <span style={{ fontSize: '0.8125rem', color: '#71717a' }}>
-                    {mix && !pickedFirst ? '선택 필수' : selectedColor ? (selectedColor.name_ko || selectedColor.name || selectedColor.name_en || '') : ''}
+                    {mix && !pickedFirst ? '선택 필수' : selectedColor ? colorLabel(selectedColor.name_ko || selectedColor.name || selectedColor.name_en || '') : ''}
                   </span>
                 </div>
                 <div style={{ display: 'flex', gap: '8px', flexWrap:'wrap' }}>
@@ -530,8 +533,8 @@ return null;
                         type="button"
                         disabled={!available}
                         aria-pressed={isSelected} onClick={() => { if(available) { setSelectedColor(c); setPickedFirst(true); } }}
-                        title={`${c.name_ko || c.name || c.name_en}${!available ? ' (품절)' : ''}${getVariant(c, selectedSize)?.price_delta ? ` +${formatKRW(getVariant(c, selectedSize).price_delta)}` : ''}`}
-                        aria-label={`${c.name_ko || c.name || c.name_en}${!available ? ' 품절' : ''}`}
+                        title={`${colorLabel(c.name_ko || c.name || c.name_en)}${!available ? ' (품절)' : ''}${getVariant(c, selectedSize)?.price_delta ? ` +${formatKRW(getVariant(c, selectedSize).price_delta)}` : ''}`}
+                        aria-label={`${colorLabel(c.name_ko || c.name || c.name_en)}${!available ? ' 품절' : ''}`}
                         style={{
                           width: '28px',
                           height: '28px',
@@ -609,7 +612,7 @@ return null;
                           transition: 'all 0.15s ease',
                         }}
                       >
-                        {sz}
+                        {sizeLabel(sz)}
                       </button>
                     );
                   })}
@@ -656,7 +659,7 @@ return null;
             {mix && <section style={{ background: '#f8f5f1', padding: 16, borderRadius: 6 }}>
               {picks.map((id, i) => <React.Fragment key={i}>
                 <label style={{ display: 'grid', gap: 6, marginBottom: 12, fontSize: 14 }}>
-                  <b>{i === 0 ? '02 · 두 번째 색상 선택  /  FREE' : '추가 ' + i + ' · 색상 선택'}</b>
+                  <b>{i === 0 ? '02 · 두 번째 색상 선택  /  프리' : '추가 ' + i + ' · 색상 선택'}</b>
                   <select value={id} required style={{ width: '100%', padding: 12, background: 'white', border: '1px solid #d8d2cd', borderRadius: 4 }}
                     onChange={e => setPicks(picks.map((old, k) => k === i ? e.target.value : old))}>
                     <option value="">색상을 선택해 주세요</option>
@@ -968,7 +971,7 @@ return null;
           <div>
             <div style={{ marginBottom: '24px' }}>
               <span style={{ fontSize: '0.6875rem', fontWeight: 600, letterSpacing: '0.12em', color: '#8c8984', textTransform: 'uppercase' }}>
-                YOU MAY ALSO LIKE
+                추천 코디
               </span>
               <h2 style={{ fontSize: '1.5rem', fontWeight: 600, color: '#18181b', marginTop: '2px' }}>
                 함께 매치하기 좋은 상품

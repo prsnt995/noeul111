@@ -15,7 +15,7 @@ const WOMEN_ALLOW = ['knitwear', 'tshirts', 'shirts', 'jeans', 'pants', 'underwe
 
 const NAV_LINKS = [
   { key: 'new', label: '신상품', href: '/shop?filter=new', group: 'left' },
-  { key: 'best', label: '인기상품', href: '/shop?filter=best', group: 'left', hideMd: true },
+  { key: 'best', label: '추천상품', href: '/shop?filter=best', group: 'left', hideMd: true },
   { key: 'men', label: '남성', href: '/shop?gender=men', group: 'left', mega: 'men' },
   { key: 'women', label: '여성', href: '/shop?gender=women', group: 'right', mega: 'women' },
   { key: 'sale', label: '할인', href: '/shop?filter=sale', group: 'right', sale: true },
@@ -214,7 +214,7 @@ export function Header({ onOpenSearch }) {
                     onClick={() => setMega(null)}
                   >
                     <span className="lux-mega__cat-ko">{catLabel(c)}</span>
-                    <span className="lux-mega__cat-en">{c.label}</span>
+
                   </Link>
                 </li>
               ))}
@@ -223,10 +223,10 @@ export function Header({ onOpenSearch }) {
           <div className="lux-mega__col">
             <p className="lux-eyebrow">컬렉션</p>
             <ul className="lux-mega__list">
-              <li><Link href={`/shop?gender=${gender}`} className="lux-mega__cat" onClick={() => setMega(null)}><span className="lux-mega__cat-ko">전체 보기</span><span className="lux-mega__cat-en">Shop All</span></Link></li>
-              <li><Link href={`/shop?gender=${gender}&filter=new`} className="lux-mega__cat" onClick={() => setMega(null)}><span className="lux-mega__cat-ko">신상품</span><span className="lux-mega__cat-en">New In</span></Link></li>
-              <li><Link href={`/shop?gender=${gender}&filter=best`} className="lux-mega__cat" onClick={() => setMega(null)}><span className="lux-mega__cat-ko">베스트</span><span className="lux-mega__cat-en">Best Sellers</span></Link></li>
-              <li><Link href={`/shop?gender=${gender}&filter=sale`} className="lux-mega__cat" onClick={() => setMega(null)}><span className="lux-mega__cat-ko">세일</span><span className="lux-mega__cat-en">Sale</span></Link></li>
+              <li><Link href={`/shop?gender=${gender}`} className="lux-mega__cat" onClick={() => setMega(null)}><span className="lux-mega__cat-ko">전체 보기</span></Link></li>
+              <li><Link href={`/shop?gender=${gender}&filter=new`} className="lux-mega__cat" onClick={() => setMega(null)}><span className="lux-mega__cat-ko">신상품</span></Link></li>
+              <li><Link href={`/shop?gender=${gender}&filter=best`} className="lux-mega__cat" onClick={() => setMega(null)}><span className="lux-mega__cat-ko">추천상품</span></Link></li>
+              <li><Link href={`/shop?gender=${gender}&filter=sale`} className="lux-mega__cat" onClick={() => setMega(null)}><span className="lux-mega__cat-ko">세일</span></Link></li>
             </ul>
           </div>
           <div className="lux-mega__feature">
@@ -460,7 +460,7 @@ export function Header({ onOpenSearch }) {
                 <span>{t('nav.new_arrivals')}</span>
               </button>
               <button type="button" onClick={() => navigateWithFilter({ filter: 'best' })} className={currentParams.filter === 'best' ? 'drawer-link active' : 'drawer-link'}>
-                <span>{t('nav.best_sellers')}</span>
+                <span>추천상품</span>
               </button>
               <button type="button" onClick={() => navigateWithFilter({ filter: 'sale' })} className="drawer-link sale">
                 <span>{t('nav.sale')}</span>

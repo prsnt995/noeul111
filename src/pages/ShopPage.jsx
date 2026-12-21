@@ -5,13 +5,14 @@ import { ProductCard } from '../components/common/ProductCard.jsx';
 import { GenderSegmented } from '../components/common/GenderSegmented.jsx';
 import { Dropdown } from '../components/common/Dropdown.jsx';
 import { FilterChips } from '../components/common/FilterChips.jsx';
+import { categoryLabelKo } from '../utils/storeLabels.js';
 import { CATEGORIES_BY_GENDER } from '../data/products.js';
 import { PromoBanner } from '../components/home/PromoBanner.jsx';
 import { api } from '../utils/api.js';
 import { SlidersHorizontal, X } from 'lucide-react';
 
-const MEN_ALLOW = ['tshirts', 'shirts', 'jeans', 'pants', 'underwear', 'socks', 'jackets', 'hoodies', 'accessories', 'bags'];
-const WOMEN_ALLOW = ['tshirts', 'shirts', 'jeans', 'pants', 'underwear', 'socks', 'dresses', 'skirts', 'jackets', 'hoodies', 'accessories', 'bags'];
+const MEN_ALLOW = ['knits', 'knitwear', 'tshirts', 'shirts', 'jeans', 'pants', 'underwear', 'socks', 'jackets', 'hoodies', 'accessories', 'bags'];
+const WOMEN_ALLOW = ['knits', 'knitwear', 'tshirts', 'shirts', 'jeans', 'pants', 'underwear', 'socks', 'dresses', 'skirts', 'jackets', 'hoodies', 'accessories', 'bags'];
 
 /**
  * Shop — the utility surface.
@@ -76,11 +77,11 @@ export function ShopPage() {
     let cancelled = false;
     api.get('/catalog/categories').then((res) => {
       if (!cancelled && res.success && Array.isArray(res.data) && res.data.length) {
-        setLiveCategories(res.data.map((c) => ({
+        setLiveCategories([{ key: 'knits', label_ko: categoryLabelKo('knits') }, ...res.data.filter(c => c.slug !== 'knits').map((c) => ({
           key: (c.slug || '').toLowerCase(),
           label: c.name_en || c.slug,
-          label_ko: c.name_ko || c.slug,
-        })));
+          label_ko: categoryLabelKo(c.slug, c.name_ko || c.slug),
+        }))]);
       }
     }).catch(() => {});
     return () => { cancelled = true; };
@@ -124,7 +125,13 @@ export function ShopPage() {
         if (sortBy) params.append('sort', sortBy);
         params.append('limit', String(limit));
 
-        const json = await api.get(`/catalog/products?${params.toString()}`);
+        let json = await api.get(`/catalog/products?${params.toString()}`);
+        if (!cancelled && activeFilter === 'best' && json.success && json.total === 0) {
+          // Fall back to the ranked catalogue when this group has no hand-picked items.
+          params.delete('is_best');
+          if (sortBy === 'newest') params.set('sort', 'popular');
+          json = await api.get(`/catalog/products?${params.toString()}`);
+        }
         if (cancelled) return;
         if (json.success && Array.isArray(json.data)) {
           setProducts(json.data);
@@ -217,7 +224,7 @@ export function ShopPage() {
   const filterLabel = activeFilter === 'new'
     ? t('nav.new_arrivals')
     : activeFilter === 'best'
-      ? t('nav.best_sellers')
+      ? '추천상품'
       : activeFilter === 'sale'
         ? t('nav.sale')
         : '';
@@ -225,13 +232,7 @@ export function ShopPage() {
   const pageTitle = searchQuery
     ? `“${searchQuery}”`
     : filterLabel || (selectedCategory !== 'all' ? categoryLabel : t('shop.title'));
-  const pageEyebrow = searchQuery
-    ? 'Search'
-    : selectedCategory !== 'all'
-      ? 'Category'
-      : filterLabel
-        ? 'Collection'
-        : 'Collection';
+  const pageEyebrow = searchQuery ? '검색 결과' : selectedCategory !== 'all' ? '카테고리' : '컬렉션';
   const pageSubtitle = selectedGender === 'men'
     ? '노을의 남성 컬렉션'
     : selectedGender === 'women'
@@ -286,7 +287,6 @@ export function ShopPage() {
               onClick={() => updateUrl({ category: c.key })}
             >
               <span>{c.label_ko || c.label}</span>
-              <span className="shop-filter-item__count">{c.label}</span>
             </button>
           ))}
         </div>
@@ -387,7 +387,7 @@ export function ShopPage() {
             {[
               { key: '', label: t('nav.all') },
               { key: 'new', label: t('nav.new_arrivals') },
-              { key: 'best', label: t('nav.best_sellers') },
+              { key: 'best', label: '추천상품' },
               { key: 'sale', label: t('nav.sale') },
             ].map((f) => (
               <button
@@ -436,7 +436,7 @@ export function ShopPage() {
       <div className="shop-layout">
         <aside className="shop-sidebar" aria-label="필터">
           <div className="shop-sidebar__head">
-            <span className="shop-sidebar__title">Filters</span>
+            <span className="shop-sidebar__title">필터</span>
             {activeCount > 0 ? (
               <button type="button" className="shop-sidebar__reset" onClick={resetAll}>
                 {t('shop.reset_filters')}
@@ -497,7 +497,7 @@ export function ShopPage() {
                   </div>
                 </>
               ) : (
-                <p className="shop-end">— End of Collection —</p>
+                <p className="shop-end">마지막 상품입니다.</p>
               )}
 
               {loadingMore ? (
@@ -521,7 +521,7 @@ export function ShopPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="shop-sheet__head">
-              <h2>Filters</h2>
+              <h2>필터</h2>
               <button type="button" className="lux-icon-btn" onClick={() => setFilterOpen(false)} aria-label="필터 닫기">
                 <X size={18} aria-hidden />
               </button>

@@ -1,3 +1,4 @@
+import { colorLabel, sizeLabel } from '../utils/storeLabels.js';
 import React, { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useCart } from '../context/CartContext.jsx';
@@ -158,10 +159,10 @@ export function CartPage() {
 
                       <div style={{ display: 'flex', gap: '8px', margin: '6px 0', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                         <span style={{ backgroundColor: 'var(--bg-secondary)', padding: '2px 8px', borderRadius: '3px' }}>
-                          {item.size}
+                          {sizeLabel(item.size)}
                         </span>
                         <span style={{ backgroundColor: 'var(--bg-secondary)', padding: '2px 8px', borderRadius: '3px' }}>
-                          {item.color_ko || item.color || item.color_en}
+                          {colorLabel(item.color_ko || item.color || item.color_en)}
                         </span>
                       </div>
                     </div>

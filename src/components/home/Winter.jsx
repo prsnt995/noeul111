@@ -25,7 +25,7 @@ import { WINTER_CODE, krwOff, winterRate } from '../../utils/winter.js';
 import '../../styles/winter.css';
 
 const categories = [
-  ['knitwear', '니트·가디건', 44],
+  ['knits', '니트·가디건', 44],
   ['jackets', '아우터', 5],
   ['tshirts', '티셔츠', 13],
   ['shirts', '셔츠·블라우스', 6],
@@ -227,7 +227,7 @@ export function Campaign({ slide: s, onSlide, banners, active, applied, claim, p
     '신상 보러가기',
     '데님 보러가기',
   ];
-  const target = ['/shop?category=knitwear', '/shop?filter=new', '/shop?category=jeans'][s];
+  const target = ['/shop?category=knits', '/shop?filter=new', '/shop?category=jeans'][s];
   const side = (dir) => (
     <button
       className="sliver"

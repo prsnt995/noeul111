@@ -364,7 +364,7 @@ export function Footer() {
                   <Link href="/shop?filter=new">신상품</Link>
                 </li>
                 <li>
-                  <Link href="/shop?filter=best">베스트</Link>
+                  <Link href="/shop?filter=best">추천상품</Link>
                 </li>
                 <li>
                   <Link href="/about">브랜드 스토리</Link>
@@ -462,7 +462,7 @@ export function Footer() {
             }}
           >
             <div>
-              © 2026 {biz.brandName} ({biz.companyName}). All rights reserved.
+              © 2026 {biz.brandName} ({biz.companyName})
             </div>
           </div>
         </div>
