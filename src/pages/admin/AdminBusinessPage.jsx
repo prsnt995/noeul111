@@ -1,3 +1,4 @@
+import { sizeLabel } from '../../utils/storeLabels.js';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { AdminLayout } from '../../components/admin/AdminLayout.jsx';
 import { PageHeader, ErrorBanner, ConfirmModal, Pagination } from '../../components/admin/ui/index.js';
@@ -775,7 +776,7 @@ export function AdminBusinessPage() {
                       <td>
                         {(o.items || []).map((it, idx) => (
                           <div key={idx} style={{ fontSize: '0.8rem', marginBottom: '2px' }}>
-                            • {it.product_name_ko || it.product_sku} ({it.size || 'FREE'}/{it.color || '단일'}) × {it.quantity}개
+                            • {it.product_name_ko || it.product_sku} ({sizeLabel(it.size || 'FREE', it.length_type)}/{it.color || '단일'}) × {it.quantity}개
                           </div>
                         ))}
                       </td>
@@ -1170,7 +1171,7 @@ export function AdminBusinessPage() {
                           <td>{v.color || '단일'}</td>
                           <td>
                             <span style={{ padding: '2px 6px', backgroundColor: '#f4f4f5', borderRadius: '4px', fontWeight: 600 }}>
-                              {v.size || 'FREE'}
+                              {sizeLabel(v.size || 'FREE', v.length_type)}
                             </span>
                           </td>
                           <td><strong>{stock}</strong></td>

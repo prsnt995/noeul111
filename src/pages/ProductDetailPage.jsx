@@ -1,7 +1,7 @@
 import { productTitle, productFeatures } from '../utils/productTitle.js';
 import { winterRate, krwOff } from '../utils/winter.js';
 import { offerSavings, productOffer } from '../utils/offers.js';
-import { categoryLabelKo, colorLabel, sizeLabel } from '../utils/storeLabels.js';
+import { categoryLabelKo, colorLabel, sizeLabel, lengthLabel, orderedLengths } from '../utils/storeLabels.js';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRoute, useLocation, Link } from 'wouter';
 import { useLanguage } from '../context/LanguageContext.jsx';
@@ -70,7 +70,10 @@ export function ProductDetailPage() {
           // Read the requested variant before the URL sync effect runs.
           const requested = new URLSearchParams(window.location.search).get('variant');
           const options = data.data.variants || data.data.product_variants || [];
-          const chosen = options.find(v => requested && String(v.id) === requested && v.active !== false);
+          const offered = options.filter(v => v.active !== false);
+          const chosen = offered.find(v => requested && String(v.id) === requested)
+            || offered.find(v => (v.stock || 0) > (v.reserved || 0))
+            || offered[0];
           const colors = data.data.colors || [];
           const selected = chosen && colors.find(c => (c.name_ko || c.name || c.name_en || c) === chosen.color);
           setSelectedSize(chosen?.size || data.data.sizes?.[0] || '');
@@ -183,42 +186,19 @@ export function ProductDetailPage() {
   const categoryKey = product?.categories?.slug || product?.category || product?.subcategory || 'all';
   const genderKey = ['men', 'women'].includes(product?.gender) ? product.gender : 'all';
   const variants = product ? (Array.isArray(product.variants) ? product.variants : Array.isArray(product.product_variants) ? product.product_variants : []) : [];
-  // Price/URL may fall back to any same-color variant (older products), but
-  // availability must match the exact color+size combo — unoffered combos
-  // (no variant row) are never purchasable.
+  // A different length has a separate SKU, price and stock.
   const getVariant = (colorObj, sizeVal, lengthVal = selectedLength) => {
-    const cName = colorObj?.name_ko || colorObj?.name || colorObj?.name_en || colorObj;
-    const len = lengthVal || null;
-    // Strict match only: never fall back to a different color/size/length variant,
-// otherwise price/stock would be shown for an option the customer did not pick.
-const exact = variants.find(v => v.color === cName && v.size === sizeVal && (v.length_type || null) === len);
-if (exact) return exact;
-// Only relax length when the product has no length options at all.
-if (!len && !variants.some(v => v.length_type)) {
-  return variants.find(v => v.color === cName && v.size === sizeVal) || null;
-}
-return null;
+    const name = colorObj?.name_ko || colorObj?.name || colorObj?.name_en || colorObj;
+    return variants.find(v => v.active !== false && v.color === name && v.size === sizeVal
+      && (v.length_type || null) === (lengthVal || null)) || null;
   };
   const currentVariant = getVariant(selectedColor, selectedSize);
-  const lengthOptions = [...new Set(variants.map((v) => v.length_type).filter(Boolean))];
-  useEffect(() => {
-    if (lengthOptions.length > 0 && !lengthOptions.includes(selectedLength)) {
-      setSelectedLength(lengthOptions[0]);
-    } else if (lengthOptions.length === 0 && selectedLength) {
-      setSelectedLength('');
-    }
-  }, [lengthOptions, selectedLength]);
+  const lengthOptions = orderedLengths(variants.filter(v => v.active !== false).map(v => v.length_type));
   const basePrice = product ? (product.discount_price || product.price) : 0;
   const finalPrice = currentVariant ? Math.max(1, basePrice + (currentVariant.price_delta || 0)) : basePrice;
   const isVariantAvailable = (colorObj, sizeVal, lengthVal = selectedLength) => {
-    const cName = colorObj?.name_ko || colorObj?.name || colorObj?.name_en || colorObj;
-    const sz = sizeVal ?? selectedSize;
-    const len = lengthVal || null;
-    const v = variants.find(x => x.color === cName && x.size === sz && (x.length_type || null) === len && x.active !== false);
-    if (!v) return false;
-    const stock = (v.stock ?? 0);
-    const reserved = (v.reserved ?? 0);
-    return (stock - reserved) > 0;
+    const variant = getVariant(colorObj, sizeVal ?? selectedSize, lengthVal);
+    return (variant?.stock || 0) > (variant?.reserved || 0);
   };
 
   // Sync variant to URL ?variant=uuid for shareable links
@@ -623,7 +603,7 @@ return null;
             {lengthOptions.length > 0 && (
               <div>
                 <span style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: '#18181b', marginBottom: '8px' }}>
-                  길이 타입
+                  기장 선택
                 </span>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   {lengthOptions.map((lt) => {
@@ -634,6 +614,8 @@ return null;
                         key={lt}
                         type="button"
                         disabled={!available}
+                        aria-pressed={isSelected}
+                        title={!available ? '품절' : undefined}
                         onClick={() => { if (available) setSelectedLength(lt); }}
                         style={{
                           minWidth: '54px',
@@ -648,7 +630,7 @@ return null;
                           opacity: available ? 1 : 0.6,
                         }}
                       >
-                        {lt}
+                        {lengthLabel(lt)}
                       </button>
                     );
                   })}
@@ -659,12 +641,12 @@ return null;
             {mix && <section style={{ background: '#f8f5f1', padding: 16, borderRadius: 6 }}>
               {picks.map((id, i) => <React.Fragment key={i}>
                 <label style={{ display: 'grid', gap: 6, marginBottom: 12, fontSize: 14 }}>
-                  <b>{i === 0 ? '02 · 두 번째 색상 선택  /  프리' : '추가 ' + i + ' · 색상 선택'}</b>
+                  <b>{i === 0 ? (lengthOptions.length ? '02 · 두 번째 색상 / 기장 선택' : '02 · 두 번째 색상 선택  /  프리') : '추가 ' + i + ' · 색상 선택'}</b>
                   <select value={id} required style={{ width: '100%', padding: 12, background: 'white', border: '1px solid #d8d2cd', borderRadius: 4 }}
                     onChange={e => setPicks(picks.map((old, k) => k === i ? e.target.value : old))}>
                     <option value="">색상을 선택해 주세요</option>
                     {variants.filter(v => v.active !== false).map(v => <option key={v.id} value={v.id} disabled={!availableFor(v, i)}>
-                      {[v.color, v.size, v.length_type].filter(Boolean).join(' / ')}{!availableFor(v, i) && ' (재고 부족)'}
+                      {[colorLabel(v.color), sizeLabel(v.size, v.length_type)].filter(Boolean).join(' / ')}{!availableFor(v, i) && ' (재고 부족)'}
                     </option>)}
                   </select>
                 </label>
@@ -689,7 +671,7 @@ return null;
                   style={{ display: 'block', width: '100%', margin: '12px 0', padding: 10, background: 'white', border: '1px solid #ccc' }}>
                   {!second && <option value="">선택 가능한 옵션 없음</option>}
                   {options.map(v => <option key={v.id} value={v.id}>
-                    {[v.color, v.size, v.length_type].filter(Boolean).join(' / ')} · {formatKRW(Math.max(1, basePrice + (v.price_delta || 0)))}
+                    {[colorLabel(v.color), sizeLabel(v.size, v.length_type)].filter(Boolean).join(' / ')} · {formatKRW(Math.max(1, basePrice + (v.price_delta || 0)))}
                   </option>)}
                 </select>
                 <small>2개당 가격이 낮은 상품 1개가 무료입니다.</small>

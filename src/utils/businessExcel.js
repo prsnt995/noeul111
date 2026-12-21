@@ -5,6 +5,7 @@
  * the several-hundred-kB SheetJS bundle is only fetched when an admin actually
  * exports or imports a spreadsheet.
  */
+import { sizeLabel } from './storeLabels.js';
 import * as XLSX from 'xlsx';
 import {
   EXPENSE_CATEGORIES,
@@ -166,7 +167,7 @@ export function generateBusinessExcelWorkbook({
             o.customer_phone || o.address?.phone || '',
             it.product_name_ko || it.product_name || it.name || '',
             it.product_sku || it.sku || '',
-            it.size || 'FREE',
+            it.length_type ? sizeLabel(it.size, it.length_type) : it.size || 'FREE',
             it.color || 'DEFAULT',
             Number(it.quantity) || 1,
             Number(it.price) || 0,
@@ -239,7 +240,7 @@ export function generateBusinessExcelWorkbook({
         v.sku || p.sku || '',
         catName,
         v.color || 'DEFAULT',
-        v.size || 'FREE',
+        v.length_type ? sizeLabel(v.size, v.length_type) : v.size || 'FREE',
         stock,
         reserved,
         available,

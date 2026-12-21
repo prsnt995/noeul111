@@ -28,8 +28,8 @@ function resolveVariant(product, sizeVal, colorNameKo, colorNameEn, colorRaw, le
   const norm = (s) => String(s || '').trim().toUpperCase();
   const colorRawName = typeof colorRaw === 'object' ? (colorRaw.name || colorRaw.name_en || colorRaw.name_ko) : colorRaw;
   // 1. Exact match by size and any color representation
-  const lenOk = (x) => !lengthVal || norm(x.length_type) === norm(lengthVal);
-  const match = variants.find(x =>
+  const lenOk = (x) => norm(x.length_type) === norm(lengthVal);
+  const match = variants.find(x => x.active !== false &&
     norm(x.size) === norm(sizeVal) &&
     (norm(x.color) === norm(colorNameKo) || norm(x.color) === norm(colorNameEn) || norm(x.color) === norm(colorRawName)) &&
     lenOk(x)
@@ -39,7 +39,7 @@ function resolveVariant(product, sizeVal, colorNameKo, colorNameEn, colorRaw, le
   // loose size-only/color-only fallback could add a different SKU than the
   // customer selected, so return null and let the caller ask again.
   const active = variants.filter(x => x.active !== false);
-  return active.length === 1 ? active[0] : null;
+  return active.length === 1 && !lengthVal && !active[0].length_type ? active[0] : null;
 }
 
 /**
@@ -47,7 +47,7 @@ function resolveVariant(product, sizeVal, colorNameKo, colorNameEn, colorRaw, le
  * "바로 구매하기" so both flows validate the variant, price and stock the same
  * way — the only difference is where the resulting line is stored.
  */
-function buildLine(product, size, color, quantity = 1, length = null) {
+export function buildLine(product, size, color, quantity = 1, length = null) {
   if (!product) return { ok: false, message: '상품 정보를 확인할 수 없습니다.' };
 
   const sizeVal = size || (product.sizes?.[0] || 'FREE');
@@ -66,7 +66,7 @@ function buildLine(product, size, color, quantity = 1, length = null) {
   const hasVariants = (Array.isArray(product.variants) && product.variants.length > 0)
     || (Array.isArray(product.product_variants) && product.product_variants.length > 0);
   if (hasVariants && !variant_id) {
-    return { ok: false, message: '선택하신 사이즈/색상 조합을 찾을 수 없습니다. 다시 선택해주세요.' };
+    return { ok: false, message: '선택하신 사이즈/색상/기장 조합을 찾을 수 없습니다. 다시 선택해주세요.' };
   }
 
   const unitPrice = variant ? Math.max(1, (product.discount_price || product.price || 0) + (variant.price_delta || 0)) : (product.discount_price || product.price);

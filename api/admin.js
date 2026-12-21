@@ -773,7 +773,7 @@ export function registerAdminRoutes(app, ctx) {
       p.category_id ? database().from('categories').select('slug,name_ko,name_en').eq('id', p.category_id).maybeSingle().then(r => r.data) : null,
     ]);
     const detailBlocks = await readDetailBlocks(p.id);
-    const list = variants || [];
+    const list = (variants || []).filter(v => v.active !== false);
     return {
       ...p,
       category_name_ko: cat?.name_ko || '',
@@ -831,7 +831,7 @@ export function registerAdminRoutes(app, ctx) {
     const colors = (Array.isArray(body.colors) && body.colors.length ? body.colors : [{ name_ko: 'DEFAULT', name_en: 'DEFAULT', hex: '' }])
       .map(c => (typeof c === 'string' ? { name: c } : c))
       .map(c => ({ color: c.name_en || c.name_ko || c.name || 'DEFAULT', swatch: c.hex || '' }));
-    // Length types (Long/Short). Empty/absent => single null dimension (backward compat).
+    // Length types (Short/Basic/Long). Empty/absent => single null dimension (backward compat).
     const lengthTypes = Array.isArray(body.length_types) && body.length_types.length
       ? body.length_types.map(String).filter(Boolean)
       : [];
@@ -1126,7 +1126,7 @@ export function registerAdminRoutes(app, ctx) {
       const detailBlocksByProduct = new Map();
       if (ids.length) {
         const [{ data: variants }, { data: media }, { data: cats }] = await Promise.all([
-          database().from('product_variants').select('*').in('product_id', ids).then(r => r, () => ({ data: [] })),
+          fetchAllRows(() => database().from('product_variants').select('*').in('product_id', ids).eq('active', true).order('id')).then(data => ({ data })),
           database().from('product_media').select('*').in('product_id', ids).order('sort_order').then(r => r, () => ({ data: [] })),
           database().from('categories').select('id,slug,name_ko,name_en').then(r => r, () => ({ data: [] })),
         ]);
@@ -1176,10 +1176,10 @@ export function registerAdminRoutes(app, ctx) {
           colors: [...new Map(list.map(v => [v.color, { name_ko: v.color, name_en: v.color, hex: v.swatch || '' }])).values()],
           images: media.map(m => m.url),
           media: media || [],
-          // Raw variants (id/color/size/stock/reserved) so the admin
-          // color×size stock table can prefill and edit per-combo stock.
+          length_types: [...new Set(list.map(v => v.length_type).filter(Boolean))],
+          // The edit form must keep separate stock cells for each length.
           variants: list.map(v => ({
-            id: v.id, color: v.color, size: v.size, stock: v.stock || 0,
+            id: v.id, color: v.color, size: v.size, length_type: v.length_type || null, stock: v.stock || 0,
             reserved: v.reserved || 0, active: v.active !== false, sku: v.sku,
           })),
           stock: list.reduce((s, v) => s + (v.stock || 0), 0),
@@ -1869,6 +1869,7 @@ export function registerAdminRoutes(app, ctx) {
       product_sku: i.snapshot?.sku || '',
       image_url: media[i.variant_id] || '', price: i.unit_price, quantity: i.quantity,
       size: i.snapshot?.size || '', color: i.snapshot?.color || '',
+      length_type: i.snapshot?.length_type || names?.[i.variant_id]?.length_type || null,
     }));
     return {
       id: o.id, order_number: o.order_number, created_at: o.created_at,
@@ -1922,9 +1923,9 @@ export function registerAdminRoutes(app, ctx) {
     let names = {};
     let media = {};
     if (vids.length) {
-      const vars = await fetchInChunks(chunk => database().from('product_variants').select('id,product_id,products(name_ko,name_en,company_name)').in('id', chunk).order('id'), vids).catch(() => []);
+      const vars = await fetchInChunks(chunk => database().from('product_variants').select('id,product_id,length_type,products(name_ko,name_en,company_name)').in('id', chunk).order('id'), vids).catch(() => []);
       const pidByVid = {};
-      for (const v of (vars || [])) { names[v.id] = v.products || {}; if (v.product_id) pidByVid[v.id] = v.product_id; }
+      for (const v of (vars || [])) { names[v.id] = { ...v.products, length_type: v.length_type }; if (v.product_id) pidByVid[v.id] = v.product_id; }
       const pids = [...new Set(Object.values(pidByVid))];
       if (pids.length) {
         const mediaRows = await fetchInChunks(chunk => database().from('product_media').select('product_id,url,sort_order').in('product_id', chunk).order('product_id').order('sort_order').order('id'), pids).catch(() => []);
@@ -1960,8 +1961,8 @@ export function registerAdminRoutes(app, ctx) {
     const vids = [...new Set((items || []).map(i => i.variant_id))];
     let names = {};
     if (vids.length) {
-      const { data: vars } = await database().from('product_variants').select('id,product_id,products(name_ko,name_en,company_name)').in('id', vids);
-      for (const v of (vars || [])) names[v.id] = v.products || {};
+      const { data: vars } = await database().from('product_variants').select('id,product_id,length_type,products(name_ko,name_en,company_name)').in('id', vids);
+      for (const v of (vars || [])) names[v.id] = { ...v.products, length_type: v.length_type };
     }
     const payments = await loadPaymentsByOrder([orderId]);
     return toAdminOrder(order, items, names, { payment: payments.get(orderId) || null });
@@ -2156,12 +2157,13 @@ export function registerAdminRoutes(app, ctx) {
         if (it && !it.variant_id && it.product_id) {
           const color = String(it.color || 'DEFAULT');
           const size = String(it.size || 'FREE');
-          const { data: match } = await database().from('product_variants')
-            .select('id')
+          const lookup = database().from('product_variants')
+            .select('id').eq('active', true)
             .eq('product_id', it.product_id)
             .eq('color', color)
-            .eq('size', size)
-            .maybeSingle();
+            .eq('size', size);
+          if (it.length_type) lookup.eq('length_type', it.length_type);
+          const { data: match } = await lookup.maybeSingle();
           if (match) it.variant_id = match.id;
         }
       }
@@ -2190,7 +2192,7 @@ export function registerAdminRoutes(app, ctx) {
         const base = v.products || {};
         const unit = Math.max(1, (base.discount_price || base.price || 0) + (v.price_delta || 0));
         subtotal += unit * it.quantity;
-        lines.push({ variant_id: v.id, quantity: it.quantity, unit_price: unit, snapshot: { sku: v.sku, color: v.color, size: v.size } });
+        lines.push({ variant_id: v.id, quantity: it.quantity, unit_price: unit, snapshot: { sku: v.sku, color: v.color, size: v.size, length_type: v.length_type || null } });
       }
       let discount = 0;
       let couponCode = null;
@@ -3142,7 +3144,7 @@ export function registerAdminRoutes(app, ctx) {
         fetchAllRows(orderQ).catch(() => []),
         fetchAllRows(expenseQ).catch(() => []),
         database().from('products').select('id,sku,name_ko,name_en,price,discount_price,category_id').then(r => r, () => ({ data: [] })),
-        database().from('product_variants').select('id,product_id,sku,color,size,stock,reserved').then(r => r, () => ({ data: [] })),
+        fetchAllRows(() => database().from('product_variants').select('id,product_id,sku,color,size,length_type,stock,reserved').eq('active', true).order('id')).then(data => ({ data })),
       ]);
       const allProducts = productsRes.data || [];
       const allVariants = variantsRes.data || [];
@@ -3332,6 +3334,7 @@ export function registerAdminRoutes(app, ctx) {
                 product_name: it.product_name_ko || it.product_sku,
                 sku: it.product_sku,
                 size: it.size || 'FREE',
+                length_type: it.length_type || null,
                 color: it.color || 'DEFAULT',
                 quantity: qty,
                 price,

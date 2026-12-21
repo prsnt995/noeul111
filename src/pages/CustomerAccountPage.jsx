@@ -1,3 +1,4 @@
+import { sizeLabel } from '../utils/storeLabels.js';
 import { productOffer } from '../utils/offers.js';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation, Link } from 'wouter';
@@ -494,7 +495,7 @@ export function CustomerAccountPage() {
                                 {item.product_name_ko || item.product_name_en}
                               </h4>
                               <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                                {item.size} / {item.color} • {item.quantity}개
+                                {sizeLabel(item.size, item.length_type)} / {item.color} • {item.quantity}개
                               </p>
                             </div>
                             <span style={{ fontSize: '0.9375rem', fontWeight: 700 }}>
@@ -709,7 +710,7 @@ export function CustomerAccountPage() {
 
                       <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
                         <button
-                          onClick={() => productOffer(item)?.type === 'mix' ? setLocation('/product/' + (item.slug || item.id)) : addToCart(item, item.sizes?.[0] || 'FREE', item.colors?.[0])}
+                          onClick={() => productOffer(item)?.type === 'mix' || item.variants?.some(v => v.length_type) ? setLocation('/product/' + (item.slug || item.id)) : addToCart(item, item.sizes?.[0] || 'FREE', item.colors?.[0])}
                           className="btn-primary"
                           style={{ flex: 1, padding: '10px', fontSize: '0.8125rem' }}
                         >

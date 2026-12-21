@@ -1,4 +1,5 @@
 import AdminPaymentActions from '../../components/admin/AdminPaymentActions.jsx';
+import { sizeLabel } from '../../utils/storeLabels.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { AdminLayout } from '../../components/admin/AdminLayout.jsx';
 import { ManualOrderModal } from '../../components/admin/ManualOrderModal.jsx';
@@ -360,7 +361,7 @@ export function AdminOrdersPage() {
         { label: '연락처 Phone', get: (o) => o.customer_phone },
         { label: '우편번호 Postal', get: (o) => o.postal_code },
         { label: '주소 Address', get: (o) => `${o.address || ''} ${o.detail_address || ''}`.trim() },
-        { label: '품목 Items', get: (o) => (o.items || []).map((i) => `${i.product_name_ko || ''} ${i.size || ''}/${i.color || ''} x${i.quantity}`).join(' | ') },
+        { label: '품목 Items', get: (o) => (o.items || []).map((i) => `${i.product_name_ko || ''} ${sizeLabel(i.size,i.length_type)}/${i.color || ''} x${i.quantity}`).join(' | ') },
         { label: '상품합계 Subtotal', get: (o) => o.subtotal },
         { label: '할인 Discount', get: (o) => o.discount_amount },
         { label: '배송비 Shipping', get: (o) => o.shipping_fee },
@@ -828,7 +829,7 @@ export function AdminOrdersPage() {
                     <div style={{ flex: 1 }}>
                       <p style={{ fontWeight: 600, fontSize: '0.875rem', margin: 0 }}>{item.product_name_ko}</p>
                       {item.company_name && <p style={{ fontSize: '0.7rem', color: '#a16207', margin: 0, fontWeight: 600 }}>{item.company_name}</p>}
-                      <p style={{ fontSize: '0.75rem', color: '#71717a', margin: 0 }}>{item.size} / {item.color} • {item.quantity}개</p>
+                      <p style={{ fontSize: '0.75rem', color: '#71717a', margin: 0 }}>{sizeLabel(item.size, item.length_type)} / {item.color} • {item.quantity}개</p>
                     </div>
                     <span style={{ fontWeight: 700, fontSize: '0.875rem' }}>{formatKRW(item.price * item.quantity)}</span>
                   </div>

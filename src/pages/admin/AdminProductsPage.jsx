@@ -1,3 +1,4 @@
+import { LENGTH_TYPES, orderedLengths, lengthLabel } from '../../utils/storeLabels.js';
 import { validOffer } from '../../utils/offers.js';
 import { sanitizeDetailBlocks } from '../../utils/detailBlocks.js';
 import React, { useState, useEffect, useMemo } from 'react';
@@ -394,6 +395,7 @@ export function AdminProductsPage() {
     const variant_stock = {};
     const lengthSet = new Set();
     (p.variants || []).forEach(v => {
+      if (v.active === false) return;
       const len = v.length_type || '';
       if (len) lengthSet.add(len);
       variant_stock[comboKey({ name_ko: v.color, name_en: v.color }, v.size, len)] = String(v.stock ?? 0);
@@ -417,7 +419,7 @@ export function AdminProductsPage() {
       images: mediaWithColor,
       sizes: p.sizes?.length > 0 ? p.sizes : ['FREE'],
       colors: p.colors?.length > 0 ? p.colors : [{ name_ko: '블랙', hex: '#111' }],
-      length_types: Array.from(lengthSet),
+      length_types: orderedLengths([...lengthSet]),
       variant_stock,
       detail_blocks: (() => { let b = p.detail_blocks; if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = []; } } return Array.isArray(b) ? b : []; })(),
     });
@@ -478,7 +480,7 @@ export function AdminProductsPage() {
           if (!cellFilled(raw)) continue;
           const n = Math.round(Number(raw));
           if (!Number.isFinite(n) || n < 0 || n > 99999) {
-            showToast(`재고 값이 올바르지 않습니다: ${colorKey(c)} / ${sz} / ${len || '-'}`, 'error');
+            showToast(`재고 값이 올바르지 않습니다: ${colorKey(c)} / ${sz} / ${lengthLabel(len) || '-'}`, 'error');
             return;
           }
           variant_stock[key] = n;
@@ -749,7 +751,7 @@ export function AdminProductsPage() {
         }
       }
     }
-    setFormData({ ...formData, length_types: current, variant_stock: nextStock });
+    setFormData({ ...formData, length_types: orderedLengths(current), variant_stock: nextStock });
   };
 
   const toggleColorSelection = (colorObj) => {
@@ -811,9 +813,9 @@ export function AdminProductsPage() {
     }
     const nextStock = { ...formData.variant_stock };
     for (const sz of formData.sizes) {
-      const k = comboKey(colorObj, sz);
-      if (!cellFilled(nextStock[k])) {
-        nextStock[k] = String(DEFAULT_SIZE_STOCK);
+      for (const length of formData.length_types?.length ? formData.length_types : [null]) {
+        const k = comboKey(colorObj, sz, length);
+        if (!cellFilled(nextStock[k])) nextStock[k] = String(DEFAULT_SIZE_STOCK);
       }
     }
     setFormData({
@@ -1551,7 +1553,7 @@ export function AdminProductsPage() {
                       </span>
                     </div>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
-                      {COMMON_SIZES.map((sz) => {
+                      {COMMON_SIZES.filter(sz => !LENGTH_TYPES.includes(sz) || formData.sizes.includes(sz)).map((sz) => {
                         const selected = formData.sizes.includes(sz);
                         return (
                           <button
@@ -1569,7 +1571,7 @@ export function AdminProductsPage() {
                               cursor: 'pointer',
                             }}
                           >
-                            {sz === 'FREE' ? 'FREE (F)' : sz}
+                            {sz === 'FREE' ? 'FREE (F)' : lengthLabel(sz)}
                           </button>
                         );
                       })}
@@ -1579,18 +1581,19 @@ export function AdminProductsPage() {
                   {/* Length Types */}
                   <div className="form-group" style={{ marginBottom: 0 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <label className="form-label">길이 타입 (Long/Short)</label>
+                      <label className="form-label">기장 선택</label>
                       <span style={{ fontSize: '0.6875rem', color: '#71717a' }}>
                         선택 시 기본 재고 {DEFAULT_SIZE_STOCK}개 자동 설정
                       </span>
                     </div>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
-                      {['Long', 'Short'].map((lt) => {
+                      {LENGTH_TYPES.map((lt) => {
                         const selected = (formData.length_types || []).includes(lt);
                         return (
                           <button
                             key={lt}
                             type="button"
+                            aria-pressed={selected}
                             onClick={() => toggleLengthType(lt)}
                             style={{
                               padding: '6px 12px',
@@ -1603,7 +1606,7 @@ export function AdminProductsPage() {
                               cursor: 'pointer',
                             }}
                           >
-                            {lt}
+                            {lengthLabel(lt)}
                           </button>
                         );
                       })}
@@ -1768,7 +1771,7 @@ export function AdminProductsPage() {
                           <tr>
                             <th style={{ ...cellHeadStyle, textAlign: 'left' }}>색상 \\ 사이즈</th>
                             {formData.sizes.flatMap((sz) => ((formData.length_types && formData.length_types.length) ? formData.length_types : [null]).map((len) => (
-                              <th key={`${sz}|||${len || ''}`} style={cellHeadStyle}>{sz}{len ? ` (${len})` : ''}</th>
+                              <th key={`${sz}|||${len || ''}`} style={cellHeadStyle}>{lengthLabel(sz)}{len ? ` (${lengthLabel(len)})` : ''}</th>
                             )))}
                             <th style={{ ...cellHeadStyle, backgroundColor: '#f4f4f5' }}>합계</th>
                           </tr>

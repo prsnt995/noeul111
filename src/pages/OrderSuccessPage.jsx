@@ -1,3 +1,4 @@
+import { sizeLabel } from '../utils/storeLabels.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useRoute } from 'wouter';
 import { api } from '../utils/api.js';
@@ -199,7 +200,7 @@ export function OrderSuccessPage() {
                 {item.product_name_ko || item.product_name || item.name_ko || '상품'}
               </p>
               <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                {[item.size, item.color].filter(Boolean).join(' / ')} · {item.quantity}개
+                {[sizeLabel(item.size, item.length_type), item.color].filter(Boolean).join(' / ')} · {item.quantity}개
               </p>
             </div>
             <span style={{ fontSize: '0.875rem', fontWeight: 700 }}>

@@ -1,3 +1,4 @@
+import { LENGTH_TYPES, sizeLabel } from '../../utils/storeLabels.js';
 import React, { useState, useEffect } from 'react';
 import { adminApi } from '../../utils/api.js';
 import { formatKRW } from '../../utils/formatters.js';
@@ -48,7 +49,7 @@ export function ManualOrderModal({ onClose, onCreated }) {
   const [searchingProducts, setSearchingProducts] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [selectedColor, setSelectedColor] = useState('');
-  const [selectedSize, setSelectedSize] = useState('');
+  const [selectedSizeKey, setSelectedSizeKey] = useState('');
   const [pickQty, setPickQty] = useState(1);
 
   // Items in manual order: [{ key, product_id, variant_id, product_name, size, color, unit_price, quantity }]
@@ -125,7 +126,7 @@ export function ManualOrderModal({ onClose, onCreated }) {
     const initialColor = colors[0] || '';
     setSelectedColor(initialColor);
     const sizes = sizeOptions(p, initialColor);
-    setSelectedSize(sizes[0]?.size || '');
+    setSelectedSizeKey((sizes.find(v => v.available > 0) || sizes[0])?.key || '');
     setPickQty(1);
     setProductResults([]);
   };
@@ -146,16 +147,22 @@ export function ManualOrderModal({ onClose, onCreated }) {
   const sizeOptions = (prod, color) => {
     if (!prod) return [];
     if (Array.isArray(prod.variants) && prod.variants.length > 0) {
-      const filtered = prod.variants.filter(v => !color || !v.color || v.color === color);
+      const filtered = prod.variants.filter(v => v.active !== false && (!color || !v.color || v.color === color));
+      const order = [...new Set(filtered.map(v => v.size))];
+      filtered.sort((a,b) => order.indexOf(a.size) - order.indexOf(b.size)
+        || LENGTH_TYPES.indexOf(a.length_type) - LENGTH_TYPES.indexOf(b.length_type));
       return filtered.map(v => ({
+        key: String(v.id),
         size: v.size || 'FREE',
+        length_type: v.length_type || null,
         variant_id: v.id,
-        available: typeof v.stock === 'number' ? v.stock : 99,
+        available: Math.max(0, (v.stock || 0) - (v.reserved || 0)),
         price: v.price || prod.discount_price || prod.price,
       }));
     }
     const sizes = Array.isArray(prod.sizes) && prod.sizes.length > 0 ? prod.sizes : ['FREE'];
     return sizes.map(s => ({
+      key: s,
       size: s,
       variant_id: null,
       available: typeof prod.stock === 'number' ? prod.stock : 99,
@@ -166,14 +173,14 @@ export function ManualOrderModal({ onClose, onCreated }) {
   const currentAvailable = (() => {
     if (!selectedProduct) return 0;
     const sizes = sizeOptions(selectedProduct, selectedColor);
-    const found = sizes.find(s => s.size === selectedSize);
-    return found ? found.available : (selectedProduct.stock ?? 0);
+    const found = sizes.find(s => s.key === selectedSizeKey);
+    return found?.available ?? 0;
   })();
 
   const totalAvailable = (prod) => {
     if (!prod) return 0;
     if (Array.isArray(prod.variants) && prod.variants.length > 0) {
-      return prod.variants.reduce((sum, v) => sum + (v.stock || 0), 0);
+      return prod.variants.reduce((sum, v) => sum + (v.active === false ? 0 : Math.max(0, (v.stock || 0) - (v.reserved || 0))), 0);
     }
     return prod.stock ?? 0;
   };
@@ -186,8 +193,9 @@ export function ManualOrderModal({ onClose, onCreated }) {
       return;
     }
     const sizes = sizeOptions(selectedProduct, selectedColor);
-    const found = sizes.find(s => s.size === selectedSize);
-    const key = `${selectedProduct.id}-${selectedColor}-${selectedSize}`;
+    const found = sizes.find(s => s.key === selectedSizeKey);
+    if (!found) return;
+    const key = `${selectedProduct.id}-${selectedColor}-${selectedSizeKey}`;
     const unitPrice = selectedProduct.discount_price || selectedProduct.price;
 
     setItems(prev => {
@@ -208,8 +216,9 @@ export function ManualOrderModal({ onClose, onCreated }) {
         variant_id: found?.variant_id || null,
         product_name: selectedProduct.name_ko || selectedProduct.name || selectedProduct.name_en,
         color: selectedColor,
-        size: selectedSize,
-        variant_label: `${selectedColor} / ${selectedSize}`,
+        size: found.size,
+        length_type: found.length_type,
+        variant_label: `${selectedColor} / ${sizeLabel(found.size, found.length_type)}`,
         unit_price: unitPrice,
         quantity: qty,
       }];
@@ -279,6 +288,7 @@ export function ManualOrderModal({ onClose, onCreated }) {
         variant_id: i.variant_id || undefined,
         quantity: i.quantity,
         size: i.size,
+        length_type: i.length_type,
         color: i.color,
       }));
       const res = await adminApi.post('/admin/orders/manual', {
@@ -425,7 +435,7 @@ export function ManualOrderModal({ onClose, onCreated }) {
                         const c = e.target.value;
                         setSelectedColor(c);
                         const sizes = sizeOptions(selectedProduct, c);
-                        setSelectedSize(sizes[0]?.size || '');
+                        setSelectedSizeKey((sizes.find(v => v.available > 0) || sizes[0])?.key || '');
                         setPickQty(1);
                       }}
                       className="adm-select"
@@ -437,16 +447,16 @@ export function ManualOrderModal({ onClose, onCreated }) {
                     </select>
                   </div>
                   <div>
-                    <label className="adm-label" htmlFor="manual-size">사이즈</label>
+                    <label className="adm-label" htmlFor="manual-size">사이즈 / 기장</label>
                     <select
                       id="manual-size"
-                      value={selectedSize}
-                      onChange={(e) => { setSelectedSize(e.target.value); setPickQty(1); }}
+                      value={selectedSizeKey}
+                      onChange={(e) => { setSelectedSizeKey(e.target.value); setPickQty(1); }}
                       className="adm-select"
                       style={{ width: '100%' }}
                     >
                       {sizeOptions(selectedProduct, selectedColor).map(v => (
-                        <option key={v.size} value={v.size}>{v.size} ({v.available}개 가능)</option>
+                        <option key={v.key} value={v.key} disabled={v.available <= 0}>{sizeLabel(v.size, v.length_type)} ({v.available}개 가능)</option>
                       ))}
                     </select>
                   </div>

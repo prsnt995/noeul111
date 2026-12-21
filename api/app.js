@@ -1304,7 +1304,7 @@ app.post('/api/v1/orders', authenticate, checkoutLimiter, async (req, res) => {
       const base = v.products || {};
       const unit = Math.max(1, (base.discount_price || base.price || 0) + (v.price_delta || 0));
       subtotal += unit * totalQty;
-      lines.push({ variant_id: v.id, quantity: totalQty, unit_price: unit, snapshot: { sku: v.sku, color: v.color, size: v.size } });
+      lines.push({ variant_id: v.id, quantity: totalQty, unit_price: unit, snapshot: { sku: v.sku, color: v.color, size: v.size, length_type: v.length_type || null } });
     }
     const offerDiscount = checkoutSavings(lines, variants) +
       (coupon_code ? 0 : automaticSavings(lines, variants, await currentCampaign(database()), null));
@@ -1483,7 +1483,7 @@ async function enrichCustomerOrders(orderRows) {
   const variantIds = [...new Set(list.map(i => i.variant_id).filter(Boolean))];
   let variantMap = new Map();
   if (variantIds.length) {
-    const { data: variants } = await database().from('product_variants').select('id,color,size,product_id,products(id,name_ko,name_en)').in('id', variantIds).then(r => r, () => ({ data: [] }));
+    const { data: variants } = await database().from('product_variants').select('id,color,size,length_type,product_id,products(id,name_ko,name_en)').in('id', variantIds).then(r => r, () => ({ data: [] }));
     // Media keyed by product_id: resolve product ids from variants first.
     const productIds = [...new Set((variants || []).map(v => v.product_id).filter(Boolean))];
     let mediaByProduct = new Map();
@@ -1494,14 +1494,14 @@ async function enrichCustomerOrders(orderRows) {
       }
     }
     for (const v of (variants || [])) {
-      variantMap.set(v.id, { color: v.color, size: v.size, name_ko: v.products?.name_ko || '', name_en: v.products?.name_en || '', image_url: mediaByProduct.get(v.product_id) || '' });
+      variantMap.set(v.id, { color: v.color, size: v.size, length_type: v.length_type, name_ko: v.products?.name_ko || '', name_en: v.products?.name_en || '', image_url: mediaByProduct.get(v.product_id) || '' });
     }
   }
   const itemsByOrder = new Map();
   for (const it of list) {
     const v = variantMap.get(it.variant_id) || {};
     const snap = it.snapshot || {};
-    const entry = { ...it, price: it.unit_price, size: snap.size || v.size || '', color: snap.color || v.color || '', product_name_ko: v.name_ko || snap.sku || '', product_name_en: v.name_en || snap.sku || '', image_url: v.image_url || '' };
+    const entry = { ...it, price: it.unit_price, size: snap.size || v.size || '', length_type: snap.length_type || v.length_type || null, color: snap.color || v.color || '', product_name_ko: v.name_ko || snap.sku || '', product_name_en: v.name_en || snap.sku || '', image_url: v.image_url || '' };
     if (!itemsByOrder.has(it.order_id)) itemsByOrder.set(it.order_id, []);
     itemsByOrder.get(it.order_id).push(entry);
   }
