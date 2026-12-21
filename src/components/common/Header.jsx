@@ -1,3 +1,4 @@
+import { WinterHeader } from '../home/Winter.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { useLanguage } from '../../context/LanguageContext.jsx';
@@ -9,16 +10,16 @@ import { api } from '../../utils/api.js';
 import { safeHttpUrl } from '../../utils/imageHelper.js';
 import { Menu, X, Search, ShoppingBag, ChevronDown, User, Heart, ArrowRight } from 'lucide-react';
 
-const MEN_ALLOW = ['tshirts', 'shirts', 'jeans', 'pants', 'underwear', 'socks', 'jackets', 'hoodies', 'accessories', 'bags'];
-const WOMEN_ALLOW = ['tshirts', 'shirts', 'jeans', 'pants', 'underwear', 'socks', 'dresses', 'skirts', 'jackets', 'hoodies', 'accessories', 'bags'];
+const MEN_ALLOW = ['knitwear', 'tshirts', 'shirts', 'jeans', 'pants', 'underwear', 'socks', 'jackets', 'hoodies', 'accessories', 'bags'];
+const WOMEN_ALLOW = ['knitwear', 'tshirts', 'shirts', 'jeans', 'pants', 'underwear', 'socks', 'dresses', 'skirts', 'jackets', 'hoodies', 'accessories', 'bags'];
 
 const NAV_LINKS = [
-  { key: 'new', label: 'NEW', href: '/shop?filter=new', group: 'left' },
-  { key: 'best', label: 'BEST', href: '/shop?filter=best', group: 'left', hideMd: true },
-  { key: 'men', label: 'MEN', href: '/shop?gender=men', group: 'left', mega: 'men' },
-  { key: 'women', label: 'WOMEN', href: '/shop?gender=women', group: 'right', mega: 'women' },
-  { key: 'sale', label: 'SALE', href: '/shop?filter=sale', group: 'right', sale: true },
-  { key: 'about', label: 'ABOUT', href: '/about', group: 'right', hideMd: true },
+  { key: 'new', label: '신상품', href: '/shop?filter=new', group: 'left' },
+  { key: 'best', label: '인기상품', href: '/shop?filter=best', group: 'left', hideMd: true },
+  { key: 'men', label: '남성', href: '/shop?gender=men', group: 'left', mega: 'men' },
+  { key: 'women', label: '여성', href: '/shop?gender=women', group: 'right', mega: 'women' },
+  { key: 'sale', label: '할인', href: '/shop?filter=sale', group: 'right', sale: true },
+  { key: 'about', label: '브랜드 소개', href: '/about', group: 'right', hideMd: true },
 ];
 
 function useScrolled(threshold = 24) {
@@ -105,7 +106,7 @@ export function Header({ onOpenSearch }) {
     api.get('/content/header_config').then((res) => {
       if (!cancelled && res?.success && res.data) setHeaderConfig(res.data);
     }).catch(() => {});
-    api.get('/content/banners').then((res) => {
+    if(location!=='/') api.get('/content/banners').then((res) => {
       if (cancelled || !res?.success || !Array.isArray(res.data)) return;
       const now = new Date();
       const active = res.data.filter((b) => b && b.is_active !== false)
@@ -192,7 +193,7 @@ export function Header({ onOpenSearch }) {
     const cats = gender === 'men' ? menCats : womenCats;
     const banner = megaBanners[gender];
     const bannerImage = safeHttpUrl(banner?.image_url);
-    const title = gender === 'men' ? 'MEN' : 'WOMEN';
+    const title = gender === 'men' ? '남성' : '여성';
     return (
       <div
         className="lux-mega"
@@ -203,7 +204,7 @@ export function Header({ onOpenSearch }) {
       >
         <div className="lux-mega__inner">
           <div className="lux-mega__col">
-            <p className="lux-eyebrow">CLOTHING</p>
+            <p className="lux-eyebrow">의류</p>
             <ul className="lux-mega__list">
               {cats.map((c) => (
                 <li key={c.key}>
@@ -220,7 +221,7 @@ export function Header({ onOpenSearch }) {
             </ul>
           </div>
           <div className="lux-mega__col">
-            <p className="lux-eyebrow">COLLECTIONS</p>
+            <p className="lux-eyebrow">컬렉션</p>
             <ul className="lux-mega__list">
               <li><Link href={`/shop?gender=${gender}`} className="lux-mega__cat" onClick={() => setMega(null)}><span className="lux-mega__cat-ko">전체 보기</span><span className="lux-mega__cat-en">Shop All</span></Link></li>
               <li><Link href={`/shop?gender=${gender}&filter=new`} className="lux-mega__cat" onClick={() => setMega(null)}><span className="lux-mega__cat-ko">신상품</span><span className="lux-mega__cat-en">New In</span></Link></li>
@@ -233,16 +234,16 @@ export function Header({ onOpenSearch }) {
               <Link href={safeHttpUrl(banner?.link_url) || `/shop?gender=${gender}`} onClick={() => setMega(null)} className="lux-mega__feature-link">
                 <img src={bannerImage} alt={banner?.alt_ko || banner?.title_ko || title} loading="lazy" decoding="async" />
                 <span className="lux-mega__feature-copy">
-                  <span className="lux-eyebrow">{banner?.subtitle_ko || 'COLLECTION'}</span>
+                  <span className="lux-eyebrow">{banner?.subtitle_ko || '컬렉션'}</span>
                   <strong>{banner?.title_ko || `${title} 컬렉션`}</strong>
-                  <span className="lux-mega__feature-cta">SHOP <ArrowRight size={13} /></span>
+                  <span className="lux-mega__feature-cta">쇼핑하기 <ArrowRight size={13} /></span>
                 </span>
               </Link>
             ) : (
               <div className="lux-mega__feature-fallback">
                 <span className="lux-eyebrow">NOEUL</span>
                 <strong>{title} 컬렉션</strong>
-                <Link href={`/shop?gender=${gender}`} onClick={() => setMega(null)} className="lux-mega__feature-cta">SHOP <ArrowRight size={13} /></Link>
+                <Link href={`/shop?gender=${gender}`} onClick={() => setMega(null)} className="lux-mega__feature-cta">쇼핑하기 <ArrowRight size={13} /></Link>
               </div>
             )}
           </div>
@@ -336,6 +337,7 @@ export function Header({ onOpenSearch }) {
 
   return (
     <>
+      {location === '/' ? <WinterHeader openMenu={()=>setMenuOpen(true)} onOpenSearch={onOpenSearch} /> : <>
       {showAnnouncement && (
         <div
           className="lux-announce"
@@ -403,6 +405,7 @@ export function Header({ onOpenSearch }) {
         {mega && renderMegaPanel(mega)}
       </header>
 
+      </>}
       {/* Mobile drawer */}
       {menuOpen && (
         <div

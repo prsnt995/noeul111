@@ -1,5 +1,5 @@
 import React from 'react';
-import { CollectionHome } from '../components/home/CollectionHome.jsx';
+import { WinterHome } from '../components/home/Winter.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { useStorefrontHome } from '../hooks/useStorefrontHome.js';
 import { HomeHero } from '../components/home/HomeHero.jsx';
@@ -19,7 +19,7 @@ export function HomePage() {
 
   // Keep the CMS layout available for stores using the page builder.
   if (import.meta.env.VITE_HOME_LAYOUT !== 'editor') {
-    return <CollectionHome categories={data?.categories} />;
+    return <WinterHome data={data} loading={loading} />;
   }
 
   if (loading && !data) {

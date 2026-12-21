@@ -1,0 +1,206 @@
+.winter-editor {
+  color: #20232a;
+  letter-spacing: -0.025em;
+  margin: 0 0 42px;
+  font-size: 14px;
+  --edge: #e0dfdc;
+  --night: #1b283e;
+}
+.winter-editor h2 {
+  font-size: clamp(22px, 2.4vw, 32px);
+  font-weight: 650;
+  margin: 0;
+}
+.winter-editor h3 {
+  font-size: 16px;
+  font-weight: 650;
+  margin: 0;
+}
+.winter-editor small,
+.winter-editor p {
+  color: #636569;
+  display: block;
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 4px 0;
+}
+.winter-editor p {
+  font-size: 14px;
+}
+.winter-editor .we-row,
+.winter-editor .we-switch,
+.winter-editor .we-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.winter-editor .we-slots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 23px 0 16px;
+}
+.winter-editor :is(.we-slots, .we-switch, .we-actions) button,
+.winter-editor .we-pick,
+.winter-editor .we-text {
+  font: inherit;
+  color: inherit;
+  background: white;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  border-radius: 8px;
+  border: 1px solid var(--edge);
+  padding: 10px;
+  text-align: left;
+}
+.winter-editor .we-slots button[aria-pressed='true'] {
+  border-color: var(--night);
+  box-shadow: inset 0 0 0 1px var(--night);
+}
+.winter-editor .we-slots img,
+.winter-editor .we-pick img {
+  width: 72px;
+  height: 58px;
+  object-fit: cover;
+  border-radius: 5px;
+}
+.winter-editor .we-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(295px, 31%);
+  gap: 16px;
+  align-items: start;
+}
+.winter-editor .we-pane {
+  min-width: 0;
+  padding: clamp(14px, 1.6vw, 24px);
+  border: 1px solid var(--edge);
+  background: white;
+  border-radius: 10px;
+  margin: 0;
+}
+.winter-editor .we-switch {
+  background: #f4f4f3;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 6px;
+}
+.winter-editor .we-switch button {
+  justify-content: center;
+  flex: 1;
+  white-space: nowrap;
+  font-size: 12px;
+  background: transparent;
+  padding: 7px 9px;
+  border: 0;
+  gap: 4px;
+}
+.winter-editor .we-switch button[aria-pressed='true'] {
+  background: white;
+  box-shadow: 0 1px 3px #0002;
+}
+.we-canvas {
+  background: #f5f5f3;
+  margin: 17px 0;
+  overflow: hidden;
+  position: relative;
+}
+.we-canvas .nw-store {
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+  max-width: none;
+}
+.we-canvas .nw-store .campaign {
+  width: 100%;
+}
+.we-canvas .nw-store .panorama {
+  margin: 0;
+}
+.winter-editor .we-text {
+  font-size: 12px;
+  border: none;
+  padding: 6px;
+  color: #666;
+  text-decoration: underline;
+}
+.winter-editor .we-pick {
+  border: 1px dashed #babec2;
+  background: #fbfbfb;
+  width: 100%;
+  margin: 13px 0 7px;
+}
+.winter-editor .we-pick strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.winter-editor .we-pick img {
+  height: 70px;
+  width: 60px;
+}
+.winter-editor label.we-row {
+  margin: 10px 0;
+  font-size: 13px;
+}
+.winter-editor input[type='range'] {
+  min-width: 0;
+  flex: 1;
+  accent-color: var(--night);
+  padding: 0;
+  height: 20px;
+}
+.winter-editor output {
+  width: 40px;
+  text-align: right;
+}
+.winter-editor .we-actions {
+  margin-top: 23px;
+}
+.winter-editor .we-actions button {
+  flex: 1;
+  justify-content: center;
+  min-height: 44px;
+}
+.winter-editor .we-actions button:last-child {
+  background: var(--night);
+  color: white;
+  flex: 2;
+}
+.winter-editor button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.winter-editor p.we-error {
+  color: #9c2131;
+  font-size: 13px;
+}
+@media (max-width: 1040px) {
+  .winter-editor .we-cols {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 735px) {
+  .winter-editor .we-slots {
+    gap: 7px;
+  }
+  .winter-editor .we-slots button {
+    flex-direction: column;
+    padding: 6px;
+    gap: 3px;
+    align-items: start;
+    font-size: 12px;
+  }
+  .winter-editor .we-slots img {
+    width: 100%;
+    height: 56px;
+  }
+  .winter-editor h3 {
+    font-size: 14px;
+  }
+  .winter-editor .we-switch button {
+    padding: 7px 5px;
+  }
+}

@@ -123,7 +123,7 @@ export function Footer() {
               </div>
 
               <div style={{ color: '#ffffff', fontWeight: 600, fontSize: '0.8125rem', marginBottom: '4px' }}>
-                Premium Fashion & Everyday Essentials
+                일상에 어울리는 옷
               </div>
 
               <p
@@ -136,7 +136,7 @@ export function Footer() {
                   fontWeight: 300,
                 }}
               >
-                A modern clothing brand for men and women inspired by contemporary Korean aesthetics.
+                한국의 감성을 담은 노을의 남녀 데일리웨어를 만나보세요.
               </p>
 
               <div style={{ fontSize: '0.75rem', color: '#6e6e73' }}>
@@ -153,7 +153,7 @@ export function Footer() {
                 href="https://www.instagram.com/noeul.me"
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="NOEUL Instagram"
+                aria-label="노을 인스타그램"
                 className="social-icon-btn"
                 style={{
                   display: 'inline-flex',
@@ -173,7 +173,7 @@ export function Footer() {
                 }}
               >
                 <InstagramIcon size={13} color="#ffffff" />
-                <span>INSTAGRAM</span>
+                <span>인스타그램</span>
               </a>
             </div>
           </div>
@@ -184,7 +184,7 @@ export function Footer() {
           <div className="footer-col business-col accordion-col">
             <div className="accordion-header" onClick={() => toggleAccordion('business')}>
               <h3 className="section-title">
-                사업자 정보 (Business Info)
+                사업자 정보
               </h3>
               <ChevronDown
                 size={15}
@@ -263,7 +263,7 @@ export function Footer() {
           <div className="footer-col cs-col accordion-col">
             <div className="accordion-header" onClick={() => toggleAccordion('cs')}>
               <h3 className="section-title">
-                고객센터 (Customer Service)
+                고객센터
               </h3>
               <ChevronDown
                 size={15}
@@ -300,7 +300,7 @@ export function Footer() {
                     href={`mailto:${biz.email}`}
                     style={{ color: '#d1d1d6', fontSize: '0.6875rem', textDecoration: 'none', fontFamily: 'monospace' }}
                   >
-                    Email: {biz.email}
+                    이메일 {biz.email}
                   </a>
                 </div>
 
@@ -312,13 +312,13 @@ export function Footer() {
 
               <ul className="footer-links">
                 <li>
-                  <Link href="/contact">고객센터 1:1 문의 (Customer Center)</Link>
+                  <Link href="/contact">고객센터 1:1 문의</Link>
                 </li>
                 <li>
-                  <Link href="/shipping">배송안내 (Shipping Policy)</Link>
+                  <Link href="/shipping">배송안내</Link>
                 </li>
                 <li>
-                  <Link href="/refund-exchange">환불 및 교환 정책 (Exchange & Returns)</Link>
+                  <Link href="/refund-exchange">환불 및 교환 정책</Link>
                 </li>
                 <li>
                   <a
@@ -328,7 +328,7 @@ export function Footer() {
                     style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                   >
                     <EmailIcon size={12} color="#fee500" />
-                    <span>이메일 상담 (Email)</span>
+                    <span>이메일 상담</span>
                   </a>
                 </li>
               </ul>
@@ -341,7 +341,7 @@ export function Footer() {
           <div className="footer-col shop-col accordion-col">
             <div className="accordion-header" onClick={() => toggleAccordion('shop')}>
               <h3 className="section-title">
-                쇼핑 (Shop Navigation)
+                쇼핑
               </h3>
               <ChevronDown
                 size={15}
@@ -352,22 +352,22 @@ export function Footer() {
             <div className={`accordion-content ${openAccordion.shop ? 'expanded' : ''}`}>
               <ul className="footer-links">
                 <li>
-                  <Link href="/shop">전체 상품 (Shop All)</Link>
+                  <Link href="/shop">전체 상품</Link>
                 </li>
                 <li>
-                  <Link href="/shop?gender=men">남성 (Men)</Link>
+                  <Link href="/shop?gender=men">남성</Link>
                 </li>
                 <li>
-                  <Link href="/shop?gender=women">여성 (Women)</Link>
+                  <Link href="/shop?gender=women">여성</Link>
                 </li>
                 <li>
-                  <Link href="/shop?filter=new">신상품 (New Arrivals)</Link>
+                  <Link href="/shop?filter=new">신상품</Link>
                 </li>
                 <li>
-                  <Link href="/shop?filter=best">베스트 (Best Sellers)</Link>
+                  <Link href="/shop?filter=best">베스트</Link>
                 </li>
                 <li>
-                  <Link href="/about">브랜드 스토리 (About NOEUL)</Link>
+                  <Link href="/about">브랜드 스토리</Link>
                 </li>
               </ul>
             </div>
@@ -444,7 +444,7 @@ export function Footer() {
               className="legal-nav-link"
               style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
             >
-              <span>Instagram</span>
+              <span>인스타그램</span>
               <ExternalLink size={11} />
             </a>
           </div>

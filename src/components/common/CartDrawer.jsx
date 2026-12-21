@@ -16,6 +16,7 @@ export function CartDrawer() {
     subtotal,
     shippingFee,
     totalAmount,
+    campaignCoupon,
     freeShippingRemaining,
     freeShippingProgress,
     updateQuantity,
@@ -258,7 +259,7 @@ export function CartDrawer() {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem', marginBottom: '8px', color: 'var(--text-secondary)' }}>
-              <span>{t('cart.subtotal')}{savings > 0 && <small style={{ display: 'block', color: '#a23c29' }}>구매 혜택 −{formatKRW(savings)} 적용</small>}</span>
+              <span>{t('cart.subtotal')}{campaignCoupon>0 && <small style={{display:'block',color:'#8d243a'}}>6% 쿠폰 −{formatKRW(campaignCoupon)}</small>}{savings > 0 && <small style={{ display: 'block', color: '#a23c29' }}>구매 혜택 −{formatKRW(savings)} 적용</small>}</span>
               <span>{formatKRW(subtotal)}</span>
             </div>
 
@@ -269,7 +270,7 @@ export function CartDrawer() {
 
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '18px', paddingTop: '10px', borderTop: '1px dashed var(--border-light)' }}>
               <span>{t('cart.total')}</span>
-              <span style={{ color: 'var(--accent-sunset)' }}>{formatKRW(totalAmount)}</span>
+              <span style={{ color: 'var(--accent-sunset)' }}>{formatKRW(totalAmount - campaignCoupon)}</span>
             </div>
 
             {incompleteSet && <p role="status" style={{ paddingBlock: 12, color: '#853048' }}>{incompleteSet.name_ko} · 1+1 상품은 두 개 이상 선택해 주세요.</p>}

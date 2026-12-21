@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { WinterEditor } from '../../components/admin/WinterEditor.jsx';
 import { AdminLayout } from '../../components/admin/AdminLayout.jsx';
 import {
   PageHeader,
@@ -316,10 +317,11 @@ export function AdminBannersPage() {
 
   return (
     <AdminLayout activePage="banners">
+      <WinterEditor />
       <PageHeader
-        ko="배너 매니저"
+        ko="기타 배너 관리"
         en="Banner Manager"
-        desc="홈 히어로, 카테고리 사이 프로모션, 메가 메뉴 이미지의 노출 위치와 디자인을 관리합니다."
+        desc="현재 홈 상단의 겨울 배너는 위에서 변경하세요. 아래는 기존 페이지 편집기와 메뉴용 배너입니다."
         actions={(
           <button type="button" className="adm-btn adm-btn-primary" onClick={openAddModal}>
             <Plus size={16} aria-hidden />

@@ -1,5 +1,7 @@
 import { checkoutRewards } from '../src/utils/rewards.js';
 import { calculateShippingFee, shippingPolicy } from '../src/utils/shipping.js';
+import { currentCampaign, registerWinter } from './winter.js';
+import { automaticSavings } from '../src/utils/winter.js';
 import { checkoutSavings, incompleteBundle } from '../src/utils/offers.js';
 import { POLICY_VERSION, business as verifiedBusiness } from '../src/config/business.js';
 import 'dotenv/config';
@@ -173,6 +175,8 @@ const isBadInput = (e) => ['22P02', '23502', '23503'].includes(e?.code);
 const requestId = req => req.headers['x-request-id'] || random().slice(2);
 app.use((req, res, next) => { req.requestId = requestId(req); res.set('X-Request-ID', req.requestId); next(); });
 const database = () => { if (!serverSb) throw new Error('Supabase is not configured'); return serverSb.schema('app'); };
+
+registerWinter(app, database);
 
 async function getShippingConfig() {
   const { data, error } = await database().from('content').select('value').eq('key', 'shipping').eq('published', true).maybeSingle();
@@ -961,7 +965,7 @@ app.post('/api/v1/me/addresses/:id/default', authenticate, async (req, res) => {
 app.delete('/api/v1/me/addresses/:id', authenticate, async (req, res) => { try { const s = req.locals.session; const { data: removed } = await database().from('addresses').delete().eq('id', req.params.id).eq('user_id', s.user_id).select('id,is_default,user_id').maybeSingle(); if (!removed) return error(res, 404, 'ADDRESS_NOT_FOUND'); if (removed?.is_default) { const rest = await fetchAddressesOrdered(s.user_id); if (rest.length > 0) await database().from('addresses').update({ is_default: true }).eq('id', rest[0].id); } res.json({ success: true }); } catch { error(res, 503, 'ADDRESSES_UNAVAILABLE'); } });
 
 // USER COUPONS
-app.get('/api/v1/me/coupons', authenticate, async (req, res) => { try { const s = req.locals.session; const { data, error: e } = await database().from('user_coupons').select('*,coupons(*)').eq('user_id', s.user_id).eq('status', 'active').order('claimed_at', { ascending: false }); if (e) throw e; const now = new Date().toISOString(); const coupons = (data || []).filter(uc => { const c = uc.coupons; return c && c.starts_at <= now && c.ends_at >= now && (c.used + (c.reserved || 0)) < c.limit_count; }).map(uc => ({ id: uc.id, code: uc.coupon_code, claimed_at: uc.claimed_at, ...uc.coupons })); res.json({ success: true, data: coupons }); } catch { error(res, 503, 'COUPONS_UNAVAILABLE'); } });
+app.get('/api/v1/me/coupons', authenticate, async (req, res) => { try { const s = req.locals.session; const { data, error: e } = await database().from('user_coupons').select('*,coupons(*)').eq('user_id', s.user_id).eq('status', 'active').order('claimed_at', { ascending: false }); if (e) throw e; const now = new Date().toISOString(); const coupons = (data || []).filter(uc => { const c = uc.coupons; return c && Date.parse(c.starts_at) <= Date.parse(now) && Date.parse(c.ends_at) > Date.parse(now) && (c.used + (c.reserved || 0)) < c.limit_count; }).map(uc => ({ id: uc.id, code: uc.coupon_code, claimed_at: uc.claimed_at, ...uc.coupons })); res.json({ success: true, data: coupons }); } catch { error(res, 503, 'COUPONS_UNAVAILABLE'); } });
   app.post('/api/v1/me/coupons', authenticate, claimLimiter, async (req, res) => { try { const s = req.locals.session; const code = String(req.body?.code || '').toUpperCase().trim(); if (!code) return error(res, 400, 'COUPON_CODE_REQUIRED'); /* Atomic claim: row lock + window/limit/uniqueness + insert in one transaction (no claim race). Falls back to the legacy read-check-write only on DBs without the migration. */ try { const { data: claimed, error: rpcError } = await database().rpc('claim_coupon', { p_user_id: s.user_id, p_code: code }); if (!rpcError) { const outcome = claimed?.outcome; if (outcome === 'not_found') return error(res, 404, 'COUPON_NOT_FOUND'); if (outcome === 'expired') return error(res, 400, 'COUPON_EXPIRED'); if (outcome === 'limit') return error(res, 400, 'COUPON_LIMIT_REACHED'); if (outcome === 'duplicate') return error(res, 409, 'COUPON_ALREADY_CLAIMED'); if (outcome === 'created') { const { data: coupon } = await database().from('coupons').select('*').eq('code', code).maybeSingle(); return res.status(201).json({ success: true, data: coupon }); } throw new Error('CLAIM_FAILED'); } if (!String(rpcError.message || '').includes('claim_coupon')) throw rpcError; } catch (fb) { if (!String(fb.message || '').includes('claim_coupon')) throw fb; } const { data: coupon } = await database().from('coupons').select('*').eq('code', code).maybeSingle(); if (!coupon) return error(res, 404, 'COUPON_NOT_FOUND'); const now = new Date().toISOString(); if (coupon.starts_at > now || coupon.ends_at < now) return error(res, 400, 'COUPON_EXPIRED'); if ((coupon.used + (coupon.reserved || 0)) >= coupon.limit_count) return error(res, 400, 'COUPON_LIMIT_REACHED'); const { data: existing } = await database().from('user_coupons').select('id').eq('user_id', s.user_id).eq('coupon_code', code).maybeSingle(); if (existing) return error(res, 409, 'COUPON_ALREADY_CLAIMED'); const { data, error: e } = await database().from('user_coupons').insert({ user_id: s.user_id, coupon_code: code, status: 'active' }).select().maybeSingle(); if (e || !data) throw e || new Error('CLAIM_FAILED'); res.status(201).json({ success: true, data: { ...data, ...coupon } }); } catch { error(res, 503, 'COUPONS_UNAVAILABLE'); } });
 
 // REWARD POINTS
@@ -1079,6 +1083,18 @@ app.get('/api/v1/storefront/home', async (req, res) => {
   }
 });
 
+// Publish only visible menu banners. Drafts and other CMS placements remain private.
+app.get('/api/v1/content/banners', async (req,res)=>{
+  try {
+    const {data,error:err}=await database().from('content').select('value').eq('key','banners').eq('published',true).maybeSingle();
+    if(err)throw err;
+    const today=new Date().toISOString().slice(0,10);
+    const items=Array.isArray(data?.value)?data.value:[];
+    const visible=items.filter(b=>b && ['nav_mega_men','nav_mega_women','shop_top'].includes(b.placement) && b.is_active!==false &&
+      (!b.start_date||b.start_date<=today)&&(!b.end_date||b.end_date>=today));
+    res.json({success:true,data:visible.map(({placement,image_url,link_url,alt_ko,title_ko,subtitle_ko})=>({placement,image_url,link_url,alt_ko,title_ko,subtitle_ko}))});
+  }catch{error(res,503,'CONTENT_UNAVAILABLE')}
+});
 const PUBLIC_CONTENT_KEYS = new Set(['home', 'menu', 'shipping', 'site', 'about_story', 'about', 'privacy', 'terms', 'refund-exchange', 'business-info', 'contact', 'business_info', 'payment_info', 'header_config']);
 app.get('/api/v1/content/:key', async (req, res) => { try { const key = req.params.key === 'public' ? 'shipping' : req.params.key; if (!PUBLIC_CONTENT_KEYS.has(key)) return error(res, 404, 'CONTENT_NOT_FOUND'); const { data, error: e } = await database().from('content').select('value').eq('key', key).eq('published', true).maybeSingle(); if (e || !data) return error(res, 404, 'CONTENT_NOT_FOUND'); res.json({ success: true, data: publicContentValue(key, data.value) }); } catch { error(res, 503, 'CONTENT_UNAVAILABLE'); } });
 // 카드사 심사·전자상거래법 표시 항목은 사업자등록증 기준 값(src/config/business.js)이 항상 이긴다.
@@ -1147,7 +1163,7 @@ app.get('/api/v1/products/:id/reviews', async (req, res) => {
 // Coupon pricing shared by quote and order creation. Percentage coupons apply
 // amount% capped by max_discount; flat otherwise. Matches api/admin.js couponDiscount.
 function couponDiscountForSubtotal(subtotal, coupon) { if (!coupon) return 0; if (coupon.discount_type === 'percentage') { const pct = Math.round((subtotal * (coupon.amount || 0)) / 100); const capped = coupon.max_discount ? Math.min(pct, coupon.max_discount) : pct; return Math.min(subtotal, capped); } return Math.min(subtotal, coupon.amount || 0); }
-function couponUsable(coupon, subtotal, today) { if (!coupon) return false; const start = coupon.starts_at ? new Date(coupon.starts_at) : null; const end = coupon.ends_at ? new Date(coupon.ends_at) : null; const now = today ? new Date(today) : new Date(); if (start && start > now) return false; if (end && end < now) return false; if (((coupon.used || 0) + (coupon.reserved || 0)) >= coupon.limit_count) return false; if (subtotal < (coupon.minimum || 0)) return false; return true; }
+function couponUsable(coupon, subtotal, today) { if (!coupon) return false; const start = coupon.starts_at ? new Date(coupon.starts_at) : null; const end = coupon.ends_at ? new Date(coupon.ends_at) : null; const now = today ? new Date(today) : new Date(); if (start && start > now) return false; if (end && end <= now) return false; if (((coupon.used || 0) + (coupon.reserved || 0)) >= coupon.limit_count) return false; if (subtotal < (coupon.minimum || 0)) return false; return true; }
 // best_rank (P1 H7) is new: DBs without the migration must not 503 the
 // whole catalog, so detect once per process and skip rank ordering there.
 let bestRankColumn = null;
@@ -1189,7 +1205,7 @@ app.post('/api/v1/checkout/quote', authenticate, quoteLimiter, async (req, res) 
       subtotal += unit * item.quantity;
       lines.push({ variant_id: v.id, quantity: item.quantity, unit_price: unit });
     }
-    const offer_discount = checkoutSavings(lines, variants);
+    let offer_discount = checkoutSavings(lines, variants);
     subtotal -= offer_discount;
     let discount = 0;
     let couponReason = null;
@@ -1198,7 +1214,7 @@ app.post('/api/v1/checkout/quote', authenticate, quoteLimiter, async (req, res) 
       const { data: coupon } = await database().from('coupons').select('*').eq('code', code).maybeSingle();
       const todayIso = new Date().toISOString();
       if (!coupon) couponReason = 'COUPON_INVALID';
-      else if ((coupon.starts_at || '') > todayIso || (coupon.ends_at || '') < todayIso)
+      else if ((coupon.starts_at && Date.parse(coupon.starts_at) > Date.parse(todayIso)) || (coupon.ends_at && Date.parse(coupon.ends_at) <= Date.parse(todayIso)))
         couponReason = 'COUPON_EXPIRED';
       else if ((coupon.used || 0) + (coupon.reserved || 0) >= coupon.limit_count)
         couponReason = 'COUPON_LIMIT_REACHED';
@@ -1208,6 +1224,9 @@ app.post('/api/v1/checkout/quote', authenticate, quoteLimiter, async (req, res) 
         discount = couponDiscountForSubtotal(subtotal, coupon);
       }
     }
+    const auto = discount ? 0 : automaticSavings(lines, variants, await currentCampaign(database()), null);
+    offer_discount += auto;
+    subtotal -= auto;
     const shipCfg = await getShippingConfig();
     const shippingFee = calculateShippingFee(items, variants, shipCfg, subtotal, discount);
     const balance = await rewardBalance(req.locals.session.user_id);
@@ -1220,6 +1239,7 @@ app.post('/api/v1/checkout/quote', authenticate, quoteLimiter, async (req, res) 
       data: {
         subtotal,
         offer_discount,
+        new_arrival_discount: auto,
         discount,
         shipping: shippingFee,
         amount: quoted,
@@ -1277,7 +1297,8 @@ app.post('/api/v1/orders', authenticate, checkoutLimiter, async (req, res) => {
       subtotal += unit * totalQty;
       lines.push({ variant_id: v.id, quantity: totalQty, unit_price: unit, snapshot: { sku: v.sku, color: v.color, size: v.size } });
     }
-    const offerDiscount = checkoutSavings(lines, variants);
+    const offerDiscount = checkoutSavings(lines, variants) +
+      (coupon_code ? 0 : automaticSavings(lines, variants, await currentCampaign(database()), null));
     subtotal -= offerDiscount;
     let discount = 0;
     let couponCode = null;

@@ -1,4 +1,5 @@
 import { productTitle, productFeatures } from '../utils/productTitle.js';
+import { winterRate, krwOff } from '../utils/winter.js';
 import { offerSavings, productOffer } from '../utils/offers.js';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRoute, useLocation, Link } from 'wouter';
@@ -24,7 +25,7 @@ export function ProductDetailPage() {
   const [, params] = useRoute('/product/:id');
   const [, setLocation] = useLocation();
   const { t, formatKRW } = useLanguage();
-  const { addToCart, openCart, startBuyNow } = useCart();
+  const { addToCart, openCart, startBuyNow, winter, appliedCoupon } = useCart();
   const { isWishlisted, toggleWishlist } = useWishlist();
 
   const [product, setProduct] = useState(null);
@@ -284,7 +285,9 @@ return null;
   if (second) preview.push({ product_id: product.id, offer, unit_price: Math.max(1, basePrice + (second.price_delta || 0)), quantity });
   if (mix) choices.forEach(v => preview.push({ product_id: product.id, offer, quantity: 1, unit_price: Math.max(1, basePrice + (v?.price_delta || 0)) }));
   const gross = preview.reduce((sum, line) => sum + line.quantity * line.unit_price, 0);
-  const savings = offerSavings(preview);
+  const rate = winterRate(product,winter.campaign,appliedCoupon?.code);
+  const bundleSavings=offerSavings(preview);
+  const savings = bundleSavings + krwOff(gross - bundleSavings,rate);
 
   const unavailable = missing || (mix && choices.some((v, i) => !availableFor(v, i))) || !isVariantAvailable(selectedColor, selectedSize) || product.stock <= 0 || quantity > limit;
   const handleAddToCart = () => {
@@ -466,12 +469,12 @@ return null;
             {/* Price */}
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px' }}>
               <span style={{ fontSize: '1.5rem', fontWeight: 700, color: '#18181b' }}>
-                {formatKRW(finalPrice)}
+                {rate>0 && <b style={{color:'#a5233c'}}>{rate}% </b>}{formatKRW(finalPrice-krwOff(finalPrice,rate))}
               </span>
 
-              {product.discount_price && (
+              {(rate>0 || product.discount_price) && (
                 <span style={{ fontSize: '1rem', color: '#a1a1aa', textDecoration: 'line-through' }}>
-                  {formatKRW(product.price)}
+                  {formatKRW(rate ? finalPrice : product.price)}
                 </span>
               )}
 

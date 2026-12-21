@@ -10,6 +10,7 @@ import { ToastProvider } from './context/ToastContext.jsx';
 import { BusyProvider } from './context/BusyContext.jsx';
 
 // Common Components
+import { ResumeWinterCoupon } from './components/home/Winter.jsx';
 import { Header } from './components/common/Header.jsx';
 import { Footer } from './components/common/Footer.jsx';
 import { CartDrawer } from './components/common/CartDrawer.jsx';
@@ -138,6 +139,7 @@ function AppContent() {
 
   return (
     <div style={{ minHeight: '100vh', width: '100%', maxWidth: '100%', overflowX: 'clip', display: 'flex', flexDirection: 'column' }}>
+      {!isAdminRoute && <ResumeWinterCoupon/>}
       {/* Storefront Header */}
       {!isAdminRoute && (
         <Header onOpenSearch={() => setSearchOpen(true)} />
@@ -219,7 +221,7 @@ function AppContent() {
       {!isAdminRoute && <Footer />}
 
       {/* Korean Shopping Mall Signature Right Floating Quick Bar */}
-      {!isAdminRoute && <RightFloatingBar onOpenSearch={() => setSearchOpen(true)} />}
+      {!isAdminRoute && location !== '/' && <RightFloatingBar onOpenSearch={() => setSearchOpen(true)} />}
 
       {/* Slide-out Cart Drawer */}
       <CartDrawer />

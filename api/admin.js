@@ -1,3 +1,5 @@
+import { cleanBanner } from './winter.js';
+import { WINTER_KEY, WINTER_SLOTS } from '../src/utils/winter.js';
 import { calculateShippingFee, shippingPolicy } from '../src/utils/shipping.js';
 import { validOffer } from '../src/utils/offers.js';
 import { tossConfig } from '../server/payments/config.js';
@@ -292,10 +294,13 @@ async function saveDocItem(database, key, item) {
   // Prefer the atomic server-side upsert so concurrent writers cannot clobber
   // each other (see migration 202611240002_atomic_doc_items.sql).
   try {
-    await database().rpc('doc_item_upsert', { p_key: key, p_id: String(item.id), p_item: item, p_mode: 'upsert' });
+    // Media rows always have a fresh server-generated ID. Appending skips the
+    // expensive per-element JSONB search under the media document lock.
+    const {error: rpcError} = await database().rpc('doc_item_upsert', { p_key: key, p_id: String(item.id), p_item: item, p_mode: key==='media'?'append':'upsert' });
+    if (rpcError) throw rpcError;
     return item;
   } catch (e) {
-    if (!/doc_item_upsert|function .* does not exist/i.test(String(e?.message || ''))) throw e;
+    if (!['42883','PGRST202'].includes(e?.code)) throw e;
   }
   const items = docList(await readDoc(database, key, []));
   const idx = items.findIndex(i => String(i.id) === String(item.id));
@@ -307,10 +312,11 @@ async function saveDocItem(database, key, item) {
 
 async function deleteDocItem(database, key, id) {
   try {
-    await database().rpc('doc_item_upsert', { p_key: key, p_id: String(id), p_item: {}, p_mode: 'delete' });
+    const {error:rpcError}=await database().rpc('doc_item_upsert', { p_key: key, p_id: String(id), p_item: {}, p_mode: 'delete' });
+    if(rpcError)throw rpcError;
     return;
   } catch (e) {
-    if (!/doc_item_upsert|function .* does not exist/i.test(String(e?.message || ''))) throw e;
+    if (!['42883','PGRST202'].includes(e?.code)) throw e;
   }
   const items = docList(await readDoc(database, key, []));
   await writeDoc(database, key, items.filter(i => String(i.id) !== String(id)));
@@ -2797,7 +2803,13 @@ export function registerAdminRoutes(app, ctx) {
         try {
           const { createClient } = await import('@supabase/supabase-js');
           const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } });
-          await sb.storage.createBucket(bucket, { public: true, fileSizeLimit: String(UPLOAD_MAX_FILE_BYTES) }).catch(() => {});
+          // Production storage is provisioned once. Uploading a photo must not recreate the bucket.
+          if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
+            const existing = await sb.storage.getBucket(bucket);
+            if (!existing.data && String(existing.error?.message).toLowerCase().includes('not found')) {
+              await sb.storage.createBucket(bucket, { public: true, fileSizeLimit: String(UPLOAD_MAX_FILE_BYTES) });
+            }
+          }
           supabaseStorage = sb;
         } catch { /* Continue with the configured storage fallback if Supabase is unavailable. */ }
       }
@@ -2907,6 +2919,16 @@ export function registerAdminRoutes(app, ctx) {
   });
 
   // ---------- Content settings & banners ----------
+  app.put('/api/v1/admin/winter/:slot', ...needStep(R.cms), async (req,res)=>{
+    const slot=req.params.slot;
+    const value=cleanBanner(req.body);
+    if(!WINTER_SLOTS.includes(slot)||!value)return error(res,400,'INVALID_BANNER');
+    try{
+      await writeDoc(database,WINTER_KEY+slot,value);
+      await auditLog(req,'BANNER_UPDATE',{table:'content',id:WINTER_KEY+slot,after:value});
+      res.json({success:true,data:value});
+    }catch{error(res,503,'CONTENT_UNAVAILABLE')}
+  });
   const SETTING_KEYS = ['payment_info', 'business_info', 'header_config', 'about_story'];
 
   app.get('/api/v1/admin/content/settings', ...need(R.settings), async (req, res) => {

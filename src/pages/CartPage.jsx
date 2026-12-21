@@ -21,6 +21,7 @@ export function CartPage() {
     removeFromCart,
     clearCart,
     appliedCoupon,
+    campaignCoupon,
     setAppliedCoupon,
   } = useCart();
 
@@ -29,21 +30,21 @@ export function CartPage() {
   const [, setLocation] = useLocation();
 
   const [couponCode, setCouponCode] = useState(appliedCoupon?.code || '');
-  const [appliedDiscount, setAppliedDiscount] = useState(appliedCoupon?.discount || 0);
+  const appliedDiscount = appliedCoupon?.code === 'NOEUL6' ? campaignCoupon : appliedCoupon?.discount || 0;
 
   const handleApplyCoupon = async (e) => {
     e.preventDefault();
     const code = couponCode.trim().toUpperCase();
-    // Prefer server validation; fallback to demo 10% preview only when quote endpoint unreachable (e.g. no Supabase)
+    // The authenticated quote validates ownership and current prices.
     try {
       const res = await api.post('/checkout/quote', { items: items.filter(i=>i.variant_id).map(i=>({ variant_id: i.variant_id, quantity: i.quantity })), coupon_code: code });
       if (res.success && res.data && typeof res.data.discount === 'number' && res.data.discount > 0) {
-        setAppliedDiscount(res.data.discount);
+
         setAppliedCoupon({ code, discount: res.data.discount });
         showToast(`${code} 쿠폰이 적용되었습니다!`, 'success');
         return;
       }
-      setAppliedDiscount(0);
+
       setAppliedCoupon(null);
       showToast('사용할 수 없는 쿠폰입니다.', 'error');
     } catch {
@@ -239,7 +240,7 @@ export function CartPage() {
 
               {appliedDiscount > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9375rem', color: 'var(--accent-sunset)' }}>
-                  <span>쿠폰 할인 (10%)</span>
+                  <button type="button" onClick={()=>{setAppliedCoupon(null);setCouponCode('')}}>쿠폰 할인 {appliedCoupon?.code==='NOEUL6'?'6%':''} · 해제</button>
                   <span>-{formatKRW(appliedDiscount)}</span>
                 </div>
               )}

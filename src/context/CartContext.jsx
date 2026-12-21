@@ -1,3 +1,6 @@
+import { useWinter } from '../hooks/useWinter.js';
+import { WINTER_CODE, winterSavings } from '../utils/winter.js';
+import { useAuth } from './AuthContext.jsx';
 import { productTitle } from '../utils/productTitle.js';
 import { FREE_SHIPPING, shippingPolicy as normalizeShipping } from '../utils/shipping.js';
 import { offerSavings, productOffer } from '../utils/offers.js';
@@ -75,6 +78,7 @@ function buildLine(product, size, color, quantity = 1, length = null) {
       id: cartItemId,
       variant_id,
       product_id: product.id,
+      is_new: !!product.is_new,
       offer: productOffer(product),
       category: product.categories?.slug || product.category || product.subcategory || '',
       sku: variant_sku,
@@ -135,6 +139,14 @@ export function CartProvider({ children }) {
     } catch { return null; }
   });
   const { showToast } = useToast();
+  const {user,loading:authLoading}=useAuth();
+  const winter=useWinter();
+  const campaignCode=appliedCoupon?.code;
+  useEffect(()=>{
+    if(campaignCode===WINTER_CODE && ((winter.loaded&&!winter.campaign) ||
+        (!authLoading&&(!user||appliedCoupon?.owner && appliedCoupon.owner!==user.id)))) setAppliedCoupon(null);
+  },[winter,authLoading,user,campaignCode,appliedCoupon?.owner]);
+
 
   useEffect(() => {
     try {
@@ -266,7 +278,9 @@ export function CartProvider({ children }) {
   // Computations
   const incompleteSet = items.find(line => line.offer?.type === 'mix' &&
     items.reduce((count, other) => count + (line.product_id === other.product_id ? other.quantity : 0), 0) < 2);
-  const savings = useMemo(() => offerSavings(items), [items]);
+  const newSavings = winterSavings(items, winter.campaign, campaignCode || null);
+  const campaignCoupon = campaignCode===WINTER_CODE ? newSavings : 0;
+  const savings = useMemo(() => offerSavings(items), [items]) + (campaignCode ? 0 : newSavings);
   const subtotal = useMemo(() => {
     return items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0) - savings;
   }, [items, savings]);
@@ -283,9 +297,9 @@ export function CartProvider({ children }) {
       const threshold = shippingPolicy.socks_free_pairs || 1;
       return (sockQty >= 1 && sockQty < threshold) ? (shippingPolicy.socks_fee || 0) : 0;
     }
-    const net = subtotal;
+    const net = subtotal - campaignCoupon;
     return net >= (shippingPolicy.threshold || 0) ? 0 : (shippingPolicy.fee || 0);
-  }, [items, subtotal, shippingPolicy]);
+  }, [items, subtotal, shippingPolicy, campaignCoupon]);
 
   const totalAmount = useMemo(() => {
     return subtotal + shippingFee;
@@ -307,6 +321,8 @@ export function CartProvider({ children }) {
       value={{
         items,
         totalCount,
+        winter,
+        campaignCoupon,
         savings,
         subtotal,
         shippingFee,

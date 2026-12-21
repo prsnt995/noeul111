@@ -263,7 +263,7 @@ export function CheckoutPage() {
       {quote ? <dl>
         {quote.points_used > 0 && <><dt>포인트 사용</dt><dd>−{quote.points_used.toLocaleString('ko-KR')}원</dd></>}
         <dt>상품금액</dt><dd>{(quote.subtotal + (quote.offer_discount || 0)).toLocaleString('ko-KR')}원</dd>
-        {quote.offer_discount > 0 && <><dt>구매 혜택</dt><dd>−{quote.offer_discount.toLocaleString('ko-KR')}원</dd></>}
+        {quote.offer_discount > 0 && <><dt>{quote.new_arrival_discount>0?'구매 혜택 · 신상 5% 포함':'구매 혜택'}</dt><dd>−{quote.offer_discount.toLocaleString('ko-KR')}원</dd></>}
         <dt>쿠폰 할인</dt><dd>−{quote.discount.toLocaleString('ko-KR')}원</dd>
         {appliedCoupon?.code && <><dt>쿠폰</dt><dd>{appliedCoupon.code}</dd></>}
         <dt>배송비</dt><dd>{quote.shipping === 0 ? '무료 (0원)' : `${quote.shipping.toLocaleString('ko-KR')}원`}</dd>
