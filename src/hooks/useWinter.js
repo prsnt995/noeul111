@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../utils/api.js';
 
 // Use server time for the offer window even on devices with a mis-set clock.
-export function useWinter() {
+export function useWinter(userId) {
   const [winter, setWinter] = useState({ banners: {}, campaign: null, loaded: false });
   useEffect(() => {
     let cancelled = false,
@@ -20,7 +20,7 @@ export function useWinter() {
         if (campaign)
           expiry = setTimeout(
             () => setWinter((prev) => ({ ...prev, campaign: null })),
-            Math.max(0, campaign.remaining),
+            Math.min(2147483647, Math.max(0, campaign.remaining)),
           );
       } catch {
         /* Keep the last good images and the original expiry timer. */
@@ -39,6 +39,6 @@ export function useWinter() {
       document.removeEventListener('visibilitychange', refresh);
       window.removeEventListener('noeul-banner-saved', refresh);
     };
-  }, []);
+  }, [userId]);
   return winter;
 }

@@ -11,7 +11,7 @@ export function ToastContainer() {
     <div
       style={{
         position: 'fixed',
-        bottom: '24px',
+        bottom: 'var(--toast-bottom, 24px)',
         right: '24px',
         zIndex: 9999,
         display: 'flex',

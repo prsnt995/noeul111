@@ -1,3 +1,4 @@
+import { FIRST_CODE } from '../utils/firstOrder.js';
 import { useWinter } from '../hooks/useWinter.js';
 import { WINTER_CODE, winterSavings } from '../utils/winter.js';
 import { useAuth } from './AuthContext.jsx';
@@ -87,7 +88,8 @@ export function buildLine(product, size, color, quantity = 1, length = null) {
       price: product.price,
       discount_price: product.discount_price,
       unit_price: unitPrice,
-      image_url: Array.isArray(product.images) ? product.images[0] : (product.image_url || ''),
+      image_url: product.media?.find(m => m.color === variant?.color)?.url ||
+        (Array.isArray(product.images) ? product.images[0] : (product.image_url || '')),
       size: sizeVal,
       length_type: variant?.length_type || length || null,
       color_ko: colorNameKo,
@@ -140,10 +142,38 @@ export function CartProvider({ children }) {
   });
   const { showToast } = useToast();
   const {user,loading:authLoading}=useAuth();
-  const winter=useWinter();
+  const winter=useWinter(user?.id);
+  // Stored carts can predate a catalogue price change. Refresh only products
+  // already in the cart, keeping the buyer's quantities and exact variants.
+  const storedIds = React.useRef([...new Set(items.map(line => line.product_id))]);
+  useEffect(() => {
+    if (!winter.loaded || !storedIds.current.length) return;
+    let stopped = false;
+    const pending = [...storedIds.current];
+    async function refresh() {
+      while (!stopped && pending.length) {
+        const id = pending.shift();
+        try {
+          const reply = await api.get('/catalog/products/' + encodeURIComponent(id), {cache:'no-store'});
+          if (stopped || !reply?.data) continue;
+          const product = reply.data;
+          setItems(rows => rows.map(line => {
+            if (line.product_id !== product.id) return line;
+            const v = product.variants?.find(v => v.id === line.variant_id && v.active !== false);
+            if (!v) return line;
+            const result = buildLine(product, v.size, v.color, line.quantity, v.length_type);
+            return result.ok && result.line.variant_id === line.variant_id ? result.line : line;
+          }));
+        } catch { /* Checkout will still validate prices and stock. */ }
+      }
+    }
+    void refresh();
+    return () => { stopped = true; };
+  }, [winter.loaded, winter.campaign?.firstOrder]);
   const campaignCode=appliedCoupon?.code;
   useEffect(()=>{
-    if(campaignCode===WINTER_CODE && ((winter.loaded&&!winter.campaign) ||
+    if((campaignCode===WINTER_CODE || campaignCode===FIRST_CODE) && ((winter.loaded&&!winter.campaign) ||
+        (campaignCode===FIRST_CODE && winter.campaign?.eligible===false) ||
         (!authLoading&&(!user||appliedCoupon?.owner && appliedCoupon.owner!==user.id)))) setAppliedCoupon(null);
   },[winter,authLoading,user,campaignCode,appliedCoupon?.owner]);
 
@@ -181,7 +211,7 @@ export function CartProvider({ children }) {
   const openCart = () => setIsCartOpen(true);
   const closeCart = () => setIsCartOpen(false);
 
-  function preparePurchase(product, size, color, quantity, length, second, inCart) {
+  function preparePurchase(product, size, color, quantity, length, second, inCart, outfits = []) {
     const first = buildLine(product, size, color, quantity, length);
     if (!first.ok) return first;
     const line = first.line;
@@ -198,6 +228,18 @@ export function CartProvider({ children }) {
       if (match) match.quantity += extra.line.quantity;
       else parts.push(extra.line);
     }
+    // Validate the entire outfit before writing any cart or buy-now lines.
+    for (const { product: other, variant } of outfits) {
+      if (!variant || !other?.is_active || productOffer(other) ||
+          parts.some(part => part.product_id === other.id)) {
+        return { ok: false, message: '함께 담을 상품의 옵션을 다시 선택해 주세요.' };
+      }
+      const result = buildLine(other, variant.size, variant.color, 1, variant.length_type);
+      if (!result.ok || result.line.variant_id !== variant.id) {
+        return { ok: false, message: '함께 담을 상품의 옵션을 다시 선택해 주세요.' };
+      }
+      parts.push(result.line);
+    }
     line.extras = parts.slice(1);
     for (const part of parts) {
       const existing = inCart ? items.find(i => i.id === part.id)?.quantity || 0 : 0;
@@ -209,8 +251,8 @@ export function CartProvider({ children }) {
   }
 
   // Add Item to Cart — now stores variant_id for backend checkout compatibility
-  const addToCart = (product, size, color, quantity = 1, length = null, second = null) => {
-    const { ok, line, message } = preparePurchase(product, size, color, quantity, length, second, true);
+  const addToCart = (product, size, color, quantity = 1, length = null, second = null, outfits = []) => {
+    const { ok, line, message } = preparePurchase(product, size, color, quantity, length, second, true, outfits);
     if (!ok) {
       showToast(message, 'error');
       return false;
@@ -233,8 +275,8 @@ export function CartProvider({ children }) {
   };
 
   // Buy Now: build a one-off line without mutating the cart.
-  const startBuyNow = (product, size, color, quantity = 1, length = null, second = null) => {
-    const { ok, line, message } = preparePurchase(product, size, color, quantity, length, second, false);
+  const startBuyNow = (product, size, color, quantity = 1, length = null, second = null, outfits = []) => {
+    const { ok, line, message } = preparePurchase(product, size, color, quantity, length, second, false, outfits);
     if (!ok) {
       showToast(message, 'error');
       return false;
@@ -279,7 +321,7 @@ export function CartProvider({ children }) {
   const incompleteSet = items.find(line => line.offer?.type === 'mix' &&
     items.reduce((count, other) => count + (line.product_id === other.product_id ? other.quantity : 0), 0) < 2);
   const newSavings = winterSavings(items, winter.campaign, campaignCode || null);
-  const campaignCoupon = campaignCode===WINTER_CODE ? newSavings : 0;
+  const campaignCoupon = [FIRST_CODE,WINTER_CODE].includes(campaignCode) ? newSavings : 0;
   const savings = useMemo(() => offerSavings(items), [items]) + (campaignCode ? 0 : newSavings);
   const subtotal = useMemo(() => {
     return items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0) - savings;

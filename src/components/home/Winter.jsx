@@ -22,7 +22,8 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { api } from '../../utils/api.js';
 import { productTitle } from '../../utils/productTitle.js';
 import { getPrimaryProductImage, getProductPlaceholder } from '../../utils/imageHelper.js';
-import { WINTER_CODE, winterRate } from '../../utils/winter.js';
+import { FIRST_CODE } from '../../utils/firstOrder.js';
+import { winterRate } from '../../utils/winter.js';
 import { homeCatalog, homePrice, sortHomeItems } from '../../utils/homeCatalog.js';
 import '../../styles/winter.css';
 
@@ -44,44 +45,44 @@ export const slots = [
   { key: 'denimRight', title: '매일의 데님', image: 'p35', y: 50 },
 ];
 const format = (n) => n.toLocaleString('ko-KR') + '원';
-function useClaim() {
+export function useClaim() {
   const [, navigate] = useLocation();
   const { isLoggedIn, user } = useAuth();
   const { appliedCoupon, setAppliedCoupon, winter } = useCart();
   const { showToast } = useToast();
   const submitting = useRef(false);
-  const applied = appliedCoupon?.code === WINTER_CODE;
+  const applied = appliedCoupon?.code === FIRST_CODE;
   const claim = async () => {
-    if (!winter.campaign || submitting.current) return;
+    if (!winter.campaign || winter.campaign.eligible===false || submitting.current) return;
     if (applied) {
       navigate('/cart');
       return;
     }
     if (!isLoggedIn) {
       try {
-        sessionStorage.setItem('winter-request', String(Date.now()));
+        sessionStorage.setItem('first-order-request', String(Date.now()));
       } catch {
         /* Browser storage may be unavailable. */
       }
-      showToast('로그인 후 6% 쿠폰을 받을 수 있어요.', 'info');
+      showToast('로그인 후 첫 구매 10% 쿠폰을 받을 수 있어요.', 'info');
       navigate('/auth');
       return;
     }
     submitting.current = true;
     try {
       try {
-        await api.post('/me/coupons', { code: WINTER_CODE });
+        await api.post('/me/coupons', { code: FIRST_CODE });
       } catch (e) {
         if (e.code !== 'COUPON_ALREADY_CLAIMED') throw e;
         const list = await api.get('/me/coupons', { cache: 'no-store' });
-        if (!list.data?.some((c) => (c.coupon_code || c.coupons?.code || c.code) === WINTER_CODE))
+        if (!list.data?.some((c) => (c.coupon_code || c.coupons?.code || c.code) === FIRST_CODE))
           throw e;
       }
-      setAppliedCoupon({ code: WINTER_CODE, owner: user.id });
-      showToast('전 상품 6% 쿠폰이 적용되었습니다. 신상 할인과 중복되지 않아요.', 'success');
+      setAppliedCoupon({ code: FIRST_CODE, owner: user.id });
+      showToast('첫 구매 10% 쿠폰을 적용했어요. 다른 쿠폰과 중복되지 않아요.', 'success');
     } catch (e) {
       showToast(
-        e.code === 'COUPON_ALREADY_CLAIMED'
+        e.code === 'FIRST_ORDER_ONLY' ? '첫 주문에만 사용할 수 있는 쿠폰입니다.' : e.code === 'COUPON_ALREADY_CLAIMED'
           ? '이미 사용한 쿠폰입니다.'
           : '쿠폰을 받지 못했습니다. 잠시 후 다시 시도해 주세요.',
         'error',
@@ -90,7 +91,7 @@ function useClaim() {
       submitting.current = false;
     }
   };
-  return { claim, applied, active: !!winter.campaign };
+  return { claim, applied, active: !!winter.campaign?.firstOrder && winter.campaign.eligible!==false };
 }
 
 export function WinterHeader({ onOpenSearch, openMenu }) {
@@ -100,8 +101,8 @@ export function WinterHeader({ onOpenSearch, openMenu }) {
   const { active, applied, claim } = useClaim();
   const show = active
     ? applied
-      ? '전 상품 6% 쿠폰 적용 중 · 무료배송'
-      : '겨울 특별전  전 상품 6% 할인 + 무료배송'
+      ? '첫 구매 10% 쿠폰 적용 중 · 무료배송'
+      : '첫 구매 10% 쿠폰 + 무료배송'
     : '전 상품 무료배송 · 결제 후 1~3영업일 내 출고';
   return (
     <div className="nw-store">
@@ -155,7 +156,7 @@ export function WinterHeader({ onOpenSearch, openMenu }) {
         <div className="bar">
           <nav className="navrow wrap" aria-label="카테고리">
             <Link className="hot" href="/shop?filter=new">
-              {active ? '신상 5%' : '신상품'}
+              신상품
             </Link>
             <Link className="bold" href="/shop">
               전체 상품
@@ -209,14 +210,14 @@ export function Campaign({ slide: s, onSlide, banners, active, applied, claim, p
   const titles = [
     active ? (
       <>
-        전 상품 <strong>6% 할인</strong> + 무료배송
+        첫 구매 <strong>10% 쿠폰</strong> + 무료배송
       </>
     ) : (
       '포근함을 담은 겨울 컬렉션'
     ),
     active ? (
       <>
-        포근한 겨울 신상 <strong>5% 할인</strong>
+        포근한 겨울 신상
       </>
     ) : (
       '겨울을 위한 포근한 니트'
@@ -534,11 +535,11 @@ export function WinterHome({ data, loading }) {
       {catalog.count > 0 && <HomeCatalog catalog={catalog} target={target} />}
       {active && (
         <button className="midbanner" type="button" onClick={claim}>
-          <em>겨울 특별전</em>
-          <span>신상 할인과 중복 적용되지 않습니다 · 계정당 1회</span>
+          <em>첫 구매 혜택</em>
+          <span>다른 쿠폰과 중복 적용되지 않습니다 · 계정당 1회</span>
           <b>
             <Ticket />
-            {applied ? '6% 쿠폰 적용 중' : '6% 할인 쿠폰'}
+            {applied ? '10% 쿠폰 적용 중' : '10% 할인 쿠폰'}
             <ChevronRight />
           </b>
         </button>
@@ -554,9 +555,9 @@ export function ResumeWinterCoupon() {
   useEffect(() => {
     if (!isLoggedIn || !active) return;
     try {
-      const stamp = Number(sessionStorage.getItem('winter-request'));
+      const stamp = Number(sessionStorage.getItem('first-order-request'));
       if (!stamp) return;
-      sessionStorage.removeItem('winter-request');
+      sessionStorage.removeItem('first-order-request');
       if (Date.now() - stamp < 15 * 60 * 1000) claim();
     } catch {
       /* Browser storage may be unavailable. */

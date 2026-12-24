@@ -1,3 +1,4 @@
+import { FIRST_CODE, FIRST_RATE, firstOrderDiscount } from './firstOrder.js';
 import { offerSavings, productOffer } from './offers.js';
 
 export const WINTER_CODE = 'NOEUL6';
@@ -16,13 +17,16 @@ export function campaignActive(row, now = Date.now()) {
   );
 }
 export function winterRate(product, active, code) {
+  if (code === FIRST_CODE) return active?.firstOrder && active.eligible !== false ? FIRST_RATE : 0;
   if (!active) return 0;
   if (code === WINTER_CODE) return 6;
-  return !code && product?.is_new ? 5 : 0;
+  return !active.firstOrder && !code && product?.is_new ? 5 : 0;
 }
 export const krwOff = (amount, rate) => Math.round((amount * rate) / 100);
 export function winterSavings(lines, active, code) {
-  if (!active || (code && code !== WINTER_CODE)) return 0;
+  if (active?.firstOrder && code === FIRST_CODE && active.eligible !== false)
+    return firstOrderDiscount(lines);
+  if (!active || (active.firstOrder && !code) || (code && code !== WINTER_CODE)) return 0;
   const applicable = code ? lines : lines.filter((item) => item.is_new);
   const base =
     applicable.reduce((sum, item) => sum + item.unit_price * item.quantity, 0) -
@@ -31,7 +35,7 @@ export function winterSavings(lines, active, code) {
 }
 // A claimed coupon is applied by the order service itself, never a second time here.
 export function automaticSavings(lines, variants, active, couponCode) {
-  if (!active || couponCode) return 0;
+  if (!active || active.firstOrder || couponCode) return 0;
   const byID = new Map(variants.map((v) => [v.id, v]));
   return winterSavings(
     lines.map((line) => {

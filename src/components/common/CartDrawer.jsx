@@ -18,6 +18,7 @@ export function CartDrawer() {
     shippingFee,
     totalAmount,
     campaignCoupon,
+    appliedCoupon,
     freeShippingRemaining,
     freeShippingProgress,
     updateQuantity,
@@ -171,6 +172,7 @@ export function CartDrawer() {
                   >
                     <img
                       src={getOptimizedImageUrl(item.image_url, 240)}
+                      onError={event=>{if(item.image_url && event.currentTarget.getAttribute('src')!==item.image_url)event.currentTarget.src=item.image_url;}}
                       alt={item.name_ko}
                       loading="lazy"
                       decoding="async"
@@ -260,7 +262,7 @@ export function CartDrawer() {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem', marginBottom: '8px', color: 'var(--text-secondary)' }}>
-              <span>{t('cart.subtotal')}{campaignCoupon>0 && <small style={{display:'block',color:'#8d243a'}}>6% 쿠폰 −{formatKRW(campaignCoupon)}</small>}{savings > 0 && <small style={{ display: 'block', color: '#a23c29' }}>구매 혜택 −{formatKRW(savings)} 적용</small>}</span>
+              <span>{t('cart.subtotal')}{campaignCoupon>0 && <small style={{display:'block',color:'#8d243a'}}>{appliedCoupon?.code==='NOEUL10'?'10%':'6%'} 쿠폰 −{formatKRW(campaignCoupon)}</small>}{savings > 0 && <small style={{ display: 'block', color: '#a23c29' }}>구매 혜택 −{formatKRW(savings)} 적용</small>}</span>
               <span>{formatKRW(subtotal)}</span>
             </div>
 

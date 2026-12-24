@@ -32,7 +32,7 @@ export function DetailContentBand({ blocks: initialBlocks = [] }) {
         {blocks.map((b, i) => {
           if (!b || typeof b !== 'object') return null;
 
-          if (b.type === 'detail_poster') return <DetailPoster key={i} block={b} />;
+          if (b.type === 'detail_poster') return <DetailPoster key={b.sections?.[0]?.url || i} block={b} />;
 
           if (b.type === 'heading') {
             const text = pick(b.text);

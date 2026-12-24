@@ -1,5 +1,7 @@
-.detail-poster { width: 100%; min-width: 0; margin: 0 0 24px; }
-.detail-poster > button { display: block; margin: 0 0 8px auto; }
+.detail-poster { position: relative; width: 100%; min-width: 0; margin: 0 0 24px; }
+.detail-poster > .poster-zoom { position:absolute; top:12px; right:12px; display:grid; place-items:center; width:36px; height:36px; border:0; background:#20202088; color:white; border-radius:50%; cursor:pointer; }
+.detail-poster > .poster-more { position:relative; display:flex; justify-content:center; align-items:center; gap:8px; width:calc(100% - 40px); height:49px; margin:18px auto; border:1px solid #1a283f; border-radius:4px; color:#1a283f; font-size:15px; font-weight:600; background:#fff; cursor:pointer; }
+.poster-more::before {content:''; position:absolute; bottom:calc(100% + 18px); left:-21px; right:-21px; height:50px; background:linear-gradient(transparent,white); pointer-events:none;}
 .poster-viewer { position: fixed; inset: 0; z-index: 10000; background: #fff; display: flex; flex-direction: column; }
 .poster-viewer-toolbar { display: flex; gap: 16px; align-items: center; padding: 12px; border-bottom: 1px solid #ddd; flex-shrink: 0; }
 .poster-viewer-toolbar button { min-width: 44px; min-height: 44px; }

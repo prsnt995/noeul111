@@ -31,7 +31,7 @@ export function CartPage() {
   const [, setLocation] = useLocation();
 
   const [couponCode, setCouponCode] = useState(appliedCoupon?.code || '');
-  const appliedDiscount = appliedCoupon?.code === 'NOEUL6' ? campaignCoupon : appliedCoupon?.discount || 0;
+  const appliedDiscount = ['NOEUL10','NOEUL6'].includes(appliedCoupon?.code) ? campaignCoupon : appliedCoupon?.discount || 0;
 
   const handleApplyCoupon = async (e) => {
     e.preventDefault();
@@ -241,7 +241,7 @@ export function CartPage() {
 
               {appliedDiscount > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9375rem', color: 'var(--accent-sunset)' }}>
-                  <button type="button" onClick={()=>{setAppliedCoupon(null);setCouponCode('')}}>쿠폰 할인 {appliedCoupon?.code==='NOEUL6'?'6%':''} · 해제</button>
+                  <button type="button" onClick={()=>{setAppliedCoupon(null);setCouponCode('')}}>쿠폰 할인 {appliedCoupon?.code==='NOEUL10'?'10%':appliedCoupon?.code==='NOEUL6'?'6%':''} · 해제</button>
                   <span>-{formatKRW(appliedDiscount)}</span>
                 </div>
               )}

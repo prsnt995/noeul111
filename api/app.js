@@ -1,5 +1,7 @@
 import { checkoutRewards } from '../src/utils/rewards.js';
 import { calculateShippingFee, shippingPolicy } from '../src/utils/shipping.js';
+import { FIRST_CODE, isFirstCoupon,firstOrderDiscount } from '../src/utils/firstOrder.js';
+import {canUseFirstOrder, firstOrderClaimGuard} from './firstOrder.js';
 import { currentCampaign, registerWinter } from './winter.js';
 import { automaticSavings } from '../src/utils/winter.js';
 import { checkoutSavings, incompleteBundle } from '../src/utils/offers.js';
@@ -176,7 +178,7 @@ const requestId = req => req.headers['x-request-id'] || random().slice(2);
 app.use((req, res, next) => { req.requestId = requestId(req); res.set('X-Request-ID', req.requestId); next(); });
 const database = () => { if (!serverSb) throw new Error('Supabase is not configured'); return serverSb.schema('app'); };
 
-registerWinter(app, database);
+registerWinter(app, database, session);
 
 async function getShippingConfig() {
   const { data, error } = await database().from('content').select('value').eq('key', 'shipping').eq('published', true).maybeSingle();
@@ -966,7 +968,7 @@ app.delete('/api/v1/me/addresses/:id', authenticate, async (req, res) => { try {
 
 // USER COUPONS
 app.get('/api/v1/me/coupons', authenticate, async (req, res) => { try { const s = req.locals.session; const { data, error: e } = await database().from('user_coupons').select('*,coupons(*)').eq('user_id', s.user_id).eq('status', 'active').order('claimed_at', { ascending: false }); if (e) throw e; const now = new Date().toISOString(); const coupons = (data || []).filter(uc => { const c = uc.coupons; return c && Date.parse(c.starts_at) <= Date.parse(now) && Date.parse(c.ends_at) > Date.parse(now) && (c.used + (c.reserved || 0)) < c.limit_count; }).map(uc => ({ id: uc.id, code: uc.coupon_code, claimed_at: uc.claimed_at, ...uc.coupons })); res.json({ success: true, data: coupons }); } catch { error(res, 503, 'COUPONS_UNAVAILABLE'); } });
-  app.post('/api/v1/me/coupons', authenticate, claimLimiter, async (req, res) => { try { const s = req.locals.session; const code = String(req.body?.code || '').toUpperCase().trim(); if (!code) return error(res, 400, 'COUPON_CODE_REQUIRED'); /* Atomic claim: row lock + window/limit/uniqueness + insert in one transaction (no claim race). Falls back to the legacy read-check-write only on DBs without the migration. */ try { const { data: claimed, error: rpcError } = await database().rpc('claim_coupon', { p_user_id: s.user_id, p_code: code }); if (!rpcError) { const outcome = claimed?.outcome; if (outcome === 'not_found') return error(res, 404, 'COUPON_NOT_FOUND'); if (outcome === 'expired') return error(res, 400, 'COUPON_EXPIRED'); if (outcome === 'limit') return error(res, 400, 'COUPON_LIMIT_REACHED'); if (outcome === 'duplicate') return error(res, 409, 'COUPON_ALREADY_CLAIMED'); if (outcome === 'created') { const { data: coupon } = await database().from('coupons').select('*').eq('code', code).maybeSingle(); return res.status(201).json({ success: true, data: coupon }); } throw new Error('CLAIM_FAILED'); } if (!String(rpcError.message || '').includes('claim_coupon')) throw rpcError; } catch (fb) { if (!String(fb.message || '').includes('claim_coupon')) throw fb; } const { data: coupon } = await database().from('coupons').select('*').eq('code', code).maybeSingle(); if (!coupon) return error(res, 404, 'COUPON_NOT_FOUND'); const now = new Date().toISOString(); if (coupon.starts_at > now || coupon.ends_at < now) return error(res, 400, 'COUPON_EXPIRED'); if ((coupon.used + (coupon.reserved || 0)) >= coupon.limit_count) return error(res, 400, 'COUPON_LIMIT_REACHED'); const { data: existing } = await database().from('user_coupons').select('id').eq('user_id', s.user_id).eq('coupon_code', code).maybeSingle(); if (existing) return error(res, 409, 'COUPON_ALREADY_CLAIMED'); const { data, error: e } = await database().from('user_coupons').insert({ user_id: s.user_id, coupon_code: code, status: 'active' }).select().maybeSingle(); if (e || !data) throw e || new Error('CLAIM_FAILED'); res.status(201).json({ success: true, data: { ...data, ...coupon } }); } catch { error(res, 503, 'COUPONS_UNAVAILABLE'); } });
+  app.post('/api/v1/me/coupons', authenticate, claimLimiter, firstOrderClaimGuard(database), async (req, res) => { try { const s = req.locals.session; const code = String(req.body?.code || '').toUpperCase().trim(); if (!code) return error(res, 400, 'COUPON_CODE_REQUIRED'); /* Atomic claim: row lock + window/limit/uniqueness + insert in one transaction (no claim race). Falls back to the legacy read-check-write only on DBs without the migration. */ try { const { data: claimed, error: rpcError } = await database().rpc('claim_coupon', { p_user_id: s.user_id, p_code: code }); if (!rpcError) { const outcome = claimed?.outcome; if (outcome === 'not_found') return error(res, 404, 'COUPON_NOT_FOUND'); if (outcome === 'expired') return error(res, 400, 'COUPON_EXPIRED'); if (outcome === 'limit') return error(res, 400, 'COUPON_LIMIT_REACHED'); if (outcome === 'duplicate') return error(res, 409, 'COUPON_ALREADY_CLAIMED'); if (outcome === 'created') { const { data: coupon } = await database().from('coupons').select('*').eq('code', code).maybeSingle(); return res.status(201).json({ success: true, data: coupon }); } throw new Error('CLAIM_FAILED'); } if (!String(rpcError.message || '').includes('claim_coupon')) throw rpcError; } catch (fb) { if (!String(fb.message || '').includes('claim_coupon')) throw fb; } const { data: coupon } = await database().from('coupons').select('*').eq('code', code).maybeSingle(); if (!coupon) return error(res, 404, 'COUPON_NOT_FOUND'); const now = new Date().toISOString(); if (coupon.starts_at > now || coupon.ends_at < now) return error(res, 400, 'COUPON_EXPIRED'); if ((coupon.used + (coupon.reserved || 0)) >= coupon.limit_count) return error(res, 400, 'COUPON_LIMIT_REACHED'); const { data: existing } = await database().from('user_coupons').select('id').eq('user_id', s.user_id).eq('coupon_code', code).maybeSingle(); if (existing) return error(res, 409, 'COUPON_ALREADY_CLAIMED'); const { data, error: e } = await database().from('user_coupons').insert({ user_id: s.user_id, coupon_code: code, status: 'active' }).select().maybeSingle(); if (e || !data) throw e || new Error('CLAIM_FAILED'); res.status(201).json({ success: true, data: { ...data, ...coupon } }); } catch { error(res, 503, 'COUPONS_UNAVAILABLE'); } });
 
 // REWARD POINTS
 app.get('/api/v1/me/reward-points', authenticate, async (req, res) => { try { const s = req.locals.session; const { data, error: e } = await database().from('reward_points').select('*').eq('user_id', s.user_id).maybeSingle(); if (e) throw e; const balance = data?.balance || 0; res.json({ success: true, data: { balance, total_earned: data?.total_earned || 0, total_used: data?.total_used || 0 } }); } catch { error(res, 503, 'REWARDS_UNAVAILABLE'); } });
@@ -1227,10 +1229,11 @@ app.post('/api/v1/checkout/quote', authenticate, quoteLimiter, async (req, res) 
         couponReason = 'COUPON_EXPIRED';
       else if ((coupon.used || 0) + (coupon.reserved || 0) >= coupon.limit_count)
         couponReason = 'COUPON_LIMIT_REACHED';
+      else if (code === FIRST_CODE && (!isFirstCoupon(coupon) || !(await canUseFirstOrder(database(), req.locals.session.user_id)))) couponReason = 'FIRST_ORDER_ONLY';
       else if (!(await ownsCoupon(req.locals.session.user_id, code))) couponReason = 'COUPON_NOT_OWNED';
       else if (subtotal < (coupon.minimum || 0)) couponReason = 'COUPON_MINIMUM_NOT_MET';
       else {
-        discount = couponDiscountForSubtotal(subtotal, coupon);
+        discount = code === FIRST_CODE ? firstOrderDiscount(lines,variants) : couponDiscountForSubtotal(subtotal, coupon);
       }
     }
     const auto = discount ? 0 : automaticSavings(lines, variants, await currentCampaign(database()), null);
@@ -1316,8 +1319,9 @@ app.post('/api/v1/orders', authenticate, checkoutLimiter, async (req, res) => {
       const { data: coupon } = await database().from('coupons').select('*').eq('code', code).maybeSingle();
       const today = new Date().toISOString();
       if (!couponUsable(coupon, subtotal, today)) return error(res, 400, 'COUPON_INVALID');
+      if (code === FIRST_CODE && (!isFirstCoupon(coupon) || !(await canUseFirstOrder(database(), s.user_id)))) return error(res, 409, 'FIRST_ORDER_ONLY');
       if (!await ownsCoupon(s.user_id, code)) return error(res, 409, 'COUPON_NOT_OWNED');
-      discount = couponDiscountForSubtotal(subtotal, coupon);
+      discount = code === FIRST_CODE ? firstOrderDiscount(lines,variants) : couponDiscountForSubtotal(subtotal, coupon);
       couponCode = coupon.code;
     }
     const shipCfg = await getShippingConfig();
@@ -1368,6 +1372,7 @@ app.post('/api/v1/orders', authenticate, checkoutLimiter, async (req, res) => {
         }
       }
     } catch (rpcErr) {
+      if (rpcErr?.message === 'FIRST_ORDER_ONLY') return error(res,409,'FIRST_ORDER_ONLY');
       console.error('[place_order] RPC failed:', rpcErr?.message || rpcErr, rpcErr);
       const msg = String(rpcErr?.message || rpcErr || '');
       // Production must use the atomic RPC: the JS fallback reserves stock and

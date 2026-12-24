@@ -197,6 +197,11 @@ export function CheckoutPage() {
       }
       const quoteRes = await api.post('/checkout/quote', { use_points: usePoints, items: items.map(i => ({ variant_id: i.variant_id, quantity: i.quantity })), coupon_code: appliedCoupon?.code || null, address: form, utm_params },);
       if (!quoteRes.success) throw new Error('Quote failed');
+      if (appliedCoupon?.code && !(quoteRes.data?.discount > 0)) {
+        clearAppliedCoupon();
+        showToast('쿠폰을 사용할 수 없습니다. 결제 금액을 다시 확인해 주세요.', 'error');
+        return;
+      }
       // If a quote was already shown, make sure the amount still matches. When
       // no quote loaded yet (slow/failed initial request) just adopt this one.
       if (quote && quote.amount !== quoteRes.data.amount) { setQuote(quoteRes.data); showToast('주문금액이 변경되었습니다. 확인 후 다시 진행해주세요.', 'error'); return; }
