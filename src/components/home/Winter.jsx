@@ -4,6 +4,7 @@ import {
   Menu,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Heart,
   Search,
   ShoppingBag,
@@ -21,7 +22,8 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { api } from '../../utils/api.js';
 import { productTitle } from '../../utils/productTitle.js';
 import { getPrimaryProductImage, getProductPlaceholder } from '../../utils/imageHelper.js';
-import { WINTER_CODE, krwOff, winterRate } from '../../utils/winter.js';
+import { WINTER_CODE, winterRate } from '../../utils/winter.js';
+import { homeCatalog, homePrice, sortHomeItems } from '../../utils/homeCatalog.js';
 import '../../styles/winter.css';
 
 const categories = [
@@ -334,7 +336,7 @@ function WinterCard({ product: p }) {
         <span className="prodname">{title}</span>
         <span className="prices">
           {rate > 0 && <strong className="inkred">{rate}%</strong>}
-          <b>{format(base - krwOff(base, rate))}</b>
+          <b>{format(homePrice(p, winter.campaign, appliedCoupon?.code))}</b>
           {(rate > 0 || base < p.price) && <del>{format(p.price)}</del>}
         </span>
       </Link>
@@ -350,6 +352,109 @@ function WinterCard({ product: p }) {
     </article>
   );
 }
+
+function CategoryHeading({ group }) {
+  const { slug, label, items } = group;
+  const cover = categories.find(([key]) => key === slug)?.[2];
+  const fallback = getPrimaryProductImage(items[0]);
+  return (
+    <h3 className="browse-title">
+      <img
+        src={cover ? asset('p' + cover) : fallback}
+        loading="lazy"
+        alt=""
+        onError={(event) => {
+          const img = event.currentTarget;
+          if (img.getAttribute('src') !== fallback) img.src = fallback;
+          else img.hidden = true;
+        }}
+      />
+      {label} <span>{items.length}개</span>
+    </h3>
+  );
+}
+
+const CATEGORY_STEP = 15;
+
+function HomeCategory({ group, sort }) {
+  const { winter, appliedCoupon } = useCart();
+  const [limit, setLimit] = useState(CATEGORY_STEP);
+  const total = group.items.length;
+  const visible = sortHomeItems(group.items, sort, winter.campaign, appliedCoupon?.code).slice(
+    0,
+    limit,
+  );
+  const gridId = 'browse-' + group.slug;
+  return (
+    <section className="browse-category" aria-label={group.label}>
+      <CategoryHeading group={group} />
+      <div className="grid" id={gridId}>
+        {visible.map((p) => (
+          <WinterCard key={p.id} product={p} />
+        ))}
+      </div>
+      <span className="nw-sr" role="status">
+        {group.label} {total}개 중 {visible.length}개 표시
+      </span>
+      {visible.length < total && (
+        <button
+          type="button"
+          className="browse-more"
+          aria-controls={gridId}
+          aria-label={group.label + ' 더보기'}
+          onClick={() => setLimit((previous) => previous + CATEGORY_STEP)}
+        >
+          더보기{' '}
+          <span>
+            {visible.length} / {total}
+          </span>
+          <ChevronDown aria-hidden="true" />
+        </button>
+      )}
+    </section>
+  );
+}
+
+function HomeCatalog({ catalog, target }) {
+  const [sort, setSort] = useState('default');
+  const { sections, count } = catalog;
+  return (
+    <section
+      ref={target}
+      tabIndex={-1}
+      aria-labelledby="browse-heading"
+      className="wrap listing nw-browse"
+    >
+      <div className="sectionhead">
+        <h2 id="browse-heading">전체 상품</h2>
+      </div>
+      <div className="browse-info">
+        <span>
+          전체 <b>{count.toLocaleString('ko-KR')}</b>개
+        </span>
+        <label>
+          <select
+            aria-label="상품 정렬"
+            value={sort}
+            onChange={(event) => setSort(event.target.value)}
+          >
+            <option value="default">추천순</option>
+            <option value="recent">신상품순</option>
+            <option value="asc">낮은 가격순</option>
+            <option value="desc">높은 가격순</option>
+          </select>
+          <ChevronDown aria-hidden="true" />
+        </label>
+      </div>
+      <div id="browse-items">
+        {sections.map((group) => (
+          <HomeCategory key={group.slug} group={group} sort={sort} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function WinterHome({ data, loading }) {
   const { winter } = useCart();
   const { claim, applied, active } = useClaim();
@@ -358,30 +463,19 @@ export function WinterHome({ data, loading }) {
       ? Number(new URLSearchParams(window.location.search).get('banner')) - 1
       : 0,
   );
-  const products = data?.categories?.flatMap((c) => c.products || []) || [];
-  const select = (ids, fill, exclude = []) => {
+  const target = useRef(null);
+  const products =
+    data?.categories?.flatMap((c) => c.products || []).filter((p) => p.is_active !== false) || [];
+  const select = (ids, fill) => {
     const pool = ids.map((id) => products.find((p) => p.name_ko === id)).concat(fill, products);
     return Array.from(
       new Map(
-        pool.filter((p) => p?.stock > 0 && !exclude.includes(p.id)).map((p) => [p.id, p]),
+        pool
+          .filter((p) => p?.stock > 0 && p.is_active !== false && p.price > 0)
+          .map((p) => [p.id, p]),
       ).values(),
     );
   };
-  const fresh = select(
-    [
-      '여성 케이블 자수 슬림핏 라운드 니트 가디건',
-      '여성 페이드 워싱 와이드 롱 데님 청바지',
-      '여성 라운드 케이블 니트',
-      '여성 코듀로이 쓰리버튼 싱글 재킷',
-      '여성 브이넥 케이블 버튼 니트 베스트',
-      '여성 인디고 웨스턴 투포켓 데님 셔츠',
-      '여성 베이직 무지 라운드넥 오버핏 맨투맨',
-      '여성 사이드 버튼 핀턱 플레어 롱스커트',
-    ],
-    data?.new || [],
-  )
-    .filter((p) => p.is_new)
-    .slice(0, 8);
   const picks = select(
     [
       '여성 배색 스트라이프 라운드 긴팔 니트',
@@ -390,17 +484,25 @@ export function WinterHome({ data, loading }) {
       '여성 인디고 롤업 스티치 와이드 청바지',
     ],
     data?.best || [],
-    fresh.map((p) => p.id),
   ).slice(0, 4);
+  const catalog = homeCatalog(data?.categories, categories);
+  const browse = (event) => {
+    if (!target.current || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    requestAnimationFrame(() => {
+      target.current?.focus({ preventScroll: true });
+      target.current?.scrollIntoView({ block: 'start' });
+    });
+  };
   const grid = (list, title, desc, link) =>
     list.length > 0 && (
       <section className="wrap listing">
         <div className="sectionhead">
           <h2>{title}</h2>
           <p>{desc}</p>
-          <Link className="see" href={link}>
+          <a className="see" href={link} onClick={browse}>
             전체보기 <ChevronRight />
-          </Link>
+          </a>
         </div>
         <div className="grid">
           {list.map((p) => (
@@ -419,16 +521,6 @@ export function WinterHome({ data, loading }) {
         applied={applied}
         claim={claim}
       />
-      <div className="shortcuts">
-        {categories.map(([slug, label, id]) => (
-          <Link key={slug} href={'/shop?category=' + slug}>
-            <span className="round">
-              <img src={asset('p' + id)} alt="" />
-            </span>
-            {label}
-          </Link>
-        ))}
-      </div>
       {loading && !data && (
         <p className="nw-loading" role="status">
           상품을 불러오는 중입니다.
@@ -439,18 +531,7 @@ export function WinterHome({ data, loading }) {
           <Link href="/shop">전체 상품 보러가기 →</Link>
         </p>
       )}
-      {grid(
-        fresh,
-        '신상품',
-        active ? (
-          <span>
-            새로 입고된 상품, <b className="inkred">{applied ? '6% 쿠폰 적용 중' : '5% 할인'}</b>
-          </span>
-        ) : (
-          '새로 입고된 상품을 만나보세요.'
-        ),
-        '/shop?filter=new',
-      )}
+      {catalog.count > 0 && <HomeCatalog catalog={catalog} target={target} />}
       {active && (
         <button className="midbanner" type="button" onClick={claim}>
           <em>겨울 특별전</em>
