@@ -212,7 +212,9 @@ export function AdminProductsPage() {
     return [];
   };
 
+  const latestListRequest = React.useRef(0);
   const fetchProducts = async () => {
+    const requestId = ++latestListRequest.current;
     setLoading(true);
     try {
       setErrorMsg('');
@@ -232,6 +234,7 @@ export function AdminProductsPage() {
         categories.length ? Promise.resolve({ success: false }) : fetchCategories().then((data) => ({ success: true, data })),
       ]);
 
+      if (requestId !== latestListRequest.current) return;
       if (prodRes.success) {
         const { data, total: t } = normalizeListResponse(prodRes, page, PAGE_SIZE);
         setProducts(data || []);
@@ -239,6 +242,7 @@ export function AdminProductsPage() {
       }
       if (catRes.success) setCategories(catRes.data);
     } catch (err) {
+      if (requestId !== latestListRequest.current) return;
       const msg = err?.message || '';
       console.error('Fetch admin products failed:', err);
       if (msg.includes('401') || msg.includes('SIGN_IN_REQUIRED') || msg.includes('SESSION_EXPIRED')) {
@@ -253,7 +257,7 @@ export function AdminProductsPage() {
         showToast(msg || '상품 목록을 불러오지 못했습니다.', 'error');
       }
     } finally {
-      setLoading(false);
+      if (requestId === latestListRequest.current) setLoading(false);
     }
   };
 
@@ -869,7 +873,7 @@ export function AdminProductsPage() {
           <div>
             <p style={{ fontWeight: 700, color: '#18181b', fontSize: '0.9375rem', margin: 0 }}>#{p.id} {p.name_ko || p.name || p.name_en}</p>
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center', marginTop: '2px', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '0.6875rem', fontFamily: 'monospace', color: '#999' }}>SKU: {p.sku}</span>
+              <span style={{ fontSize: '0.78rem', fontFamily: 'monospace', color: '#52525b', fontWeight: 600 }}>SKU: {p.sku}</span>
               {p.company_name && (
                 <span style={{ fontSize: '0.6875rem', color: '#1d4ed8', backgroundColor: '#dbeafe', padding: '1px 5px', borderRadius: '3px', fontWeight: 600 }}>
                   {p.company_name}
@@ -1083,7 +1087,7 @@ export function AdminProductsPage() {
           searchValue={search}
           onSearch={(v) => listParams.set({ search: v })}
           onReset={listParams.reset}
-          searchPlaceholder="상품명, SKU, ID 검색..."
+          searchPlaceholder="품번(SKU), 상품명, #ID 검색"
           selects={[
             {
               name: 'category', value: selectedCategory, onChange: (v) => listParams.set({ category: v }), ariaLabel: '카테고리', label: '카테고리', clearValue: 'all',

@@ -366,6 +366,24 @@ function escapeIlike(term) {
   return String(term || '').replace(/\\/g, '\\\\').replace(/[%_]/g, c => `\\${c}`).replace(/,/g, '').slice(0, 80);
 }
 
+function filterProductSearch(query, search) {
+  if (!search) return query;
+  // A copied #ID is unambiguous. Bare numbers may also be part of a SKU or title.
+  const id = search.match(/^(?:#\s*|id\s*[:：]\s*)(\d+)$/i);
+  if (id && Number.isSafeInteger(Number(id[1]))) return query.eq('id', Number(id[1]));
+
+  const sku = search.match(/^(?:sku|품번)\s*[:：]\s*(.+)$/i);
+  if (sku) return query.eq('sku', sku[1].trim());
+
+  const safe = escapeIlike(search);
+  if (!safe) return query;
+  const filters = ['name_ko', 'name_en', 'sku'].map(column => `${column}.ilike.%${safe}%`);
+  if (/^\d+$/.test(search) && Number.isSafeInteger(Number(search))) {
+    filters.push(`id.eq.${Number(search)}`);
+  }
+  return query.or(filters.join(','));
+}
+
 function pageEnvelope({ data = [], total = 0, page = 1, pageSize = 20 } = {}) {
   const safeTotal = Math.max(Number(total) || 0, 0);
   const safeSize = Math.max(Number(pageSize) || 20, 1);
@@ -1074,11 +1092,7 @@ export function registerAdminRoutes(app, ctx) {
       }
 
       const applyCommon = (qb) => {
-        let out = qb;
-        if (search) {
-          const safe = escapeIlike(search);
-          if (safe) out = out.or(`name_ko.ilike.%${safe}%,name_en.ilike.%${safe}%,sku.ilike.%${safe}%`);
-        }
+        let out = filterProductSearch(qb, search);
         if (filterType === 'new') out = out.eq('is_new', true);
         if (filterType === 'best') out = out.eq('is_best', true);
         if (filterType === 'sale') out = out.not('discount_price', 'is', null);
