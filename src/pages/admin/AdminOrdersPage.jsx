@@ -362,6 +362,7 @@ export function AdminOrdersPage() {
         { label: '우편번호 Postal', get: (o) => o.postal_code },
         { label: '주소 Address', get: (o) => `${o.address || ''} ${o.detail_address || ''}`.trim() },
         { label: '품목 Items', get: (o) => (o.items || []).map((i) => `${i.product_name_ko || ''} ${sizeLabel(i.size,i.length_type)}/${i.color || ''} x${i.quantity}`).join(' | ') },
+        { label: '품번 Product SKU', get: (o) => (o.items || []).map(i => i.product_number || '—').join(' | ') },
         { label: '상품합계 Subtotal', get: (o) => o.subtotal },
         { label: '할인 Discount', get: (o) => o.discount_amount },
         { label: '배송비 Shipping', get: (o) => o.shipping_fee },
@@ -457,6 +458,11 @@ export function AdminOrdersPage() {
         <div>
           <span style={{ fontWeight: 700, color: '#18181b' }}>{formatKRW(ord.total_amount)}</span>
           <span style={{ fontSize: '0.6875rem', color: '#888', display: 'block' }}>{ord.items?.length}개 품목</span>
+          {ord.items?.some(i=>i.product_number) && (
+            <span style={{fontSize:'0.75rem',color:'#27446c',fontWeight:600,overflowWrap:'anywhere'}}>
+              품번 {[...new Set(ord.items.map(i=>i.product_number).filter(Boolean))].join(', ')}
+            </span>
+          )}
         </div>
       ),
     },
@@ -728,7 +734,54 @@ export function AdminOrdersPage() {
       >
         {selectedOrder && (
           <div style={{ display: 'grid', gap: 16 }}>
-            <AdminPaymentActions key={selectedOrder.id} orderId={selectedOrder.id} />
+            <div>
+              <h4 style={{ fontSize: '0.9375rem', fontWeight: 700, margin: '0 0 12px' }}>주문 품목 내역 Items</h4>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {selectedOrder.items?.map((item, idx) => (
+                  <div key={idx} style={{ display: 'flex', gap: '12px', alignItems: 'center', borderBottom: '1px solid #f0f0f2', paddingBottom: '10px' }}>
+                    {item.image_url && <img src={item.image_url} alt="" style={{ width: '48px', height: '60px', objectFit: 'cover', borderRadius: '4px' }} />}
+                    <div style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                      <p style={{ fontWeight: 600, fontSize: '0.875rem', margin: 0 }}>{item.product_name_ko}</p>
+                      <span style={{ display:'inline-flex', alignItems:'baseline', gap:6, maxWidth:'100%', background:'#edf3fb', color:'#1b3e68', padding:'3px 7px', borderRadius:4, margin:'4px 0', fontSize:12, fontWeight:600 }}>
+                        {item.product_number ? '품번' : '옵션'} SKU
+                        <strong style={{ fontSize:14, fontVariantNumeric:'tabular-nums' }}>{item.product_number || item.product_sku || '—'}</strong>
+                      </span>
+                      {item.company_name && <p style={{ fontSize: '0.7rem', color: '#a16207', margin: 0, fontWeight: 600 }}>{item.company_name}</p>}
+                      <p style={{ fontSize: '0.75rem', color: '#71717a', margin: 0 }}>{sizeLabel(item.size, item.length_type)} / {item.color} • {item.quantity}개</p>
+                    </div>
+                    <span style={{ fontWeight: 700, fontSize: '0.875rem' }}>{formatKRW(item.price * item.quantity)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ borderTop: '1px solid #e4e4e7', paddingTop: '16px', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.875rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>상품 합계 Subtotal:</span>
+                <span>{formatKRW(selectedOrder.subtotal)}</span>
+              </div>
+              {selectedOrder.discount_amount > 0 && (
+                <div style={{ display:'flex', justifyContent:'space-between', color:'#166534' }}>
+                  <span>할인 Discount{selectedOrder.coupon_code && ' · ' + selectedOrder.coupon_code}</span>
+                  <span>−{formatKRW(selectedOrder.discount_amount)}</span>
+                </div>
+              )}
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>배송비 Shipping:</span>
+                <span>{formatKRW(selectedOrder.shipping_fee)}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.125rem', fontWeight: 700, borderTop: '1px dashed #e4e4e7', paddingTop: '10px' }}>
+                <span>최종 결제 금액 Total:</span>
+                <span style={{ color: 'var(--adm-accent)' }}>{formatKRW(selectedOrder.total_amount)}</span>
+              </div>
+            </div>
+
+            <div className="adm-card" style={{ padding: 16, fontSize: '0.875rem', lineHeight: 1.7 }}>
+              <p style={{ margin: 0 }}><strong>수령인:</strong> {selectedOrder.customer_name} ({selectedOrder.customer_phone})</p>
+              <p style={{ margin: 0 }}><strong>이메일:</strong> {selectedOrder.customer_email || '미입력'}</p>
+              <p style={{ margin: 0 }}><strong>배송 주소:</strong> [{selectedOrder.postal_code}] {selectedOrder.address} {selectedOrder.detail_address}</p>
+              <p style={{ margin: 0 }}><strong>배송 메모:</strong> {selectedOrder.shipping_memo || '없음'}</p>
+            </div>
 
             <div className="adm-card" style={{ padding: 16, fontSize: '0.875rem', lineHeight: 1.7 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
@@ -813,44 +866,7 @@ export function AdminOrdersPage() {
               </div>
             )}
 
-            <div className="adm-card" style={{ padding: 16, fontSize: '0.875rem', lineHeight: 1.7 }}>
-              <p style={{ margin: 0 }}><strong>수령인:</strong> {selectedOrder.customer_name} ({selectedOrder.customer_phone})</p>
-              <p style={{ margin: 0 }}><strong>이메일:</strong> {selectedOrder.customer_email || '미입력'}</p>
-              <p style={{ margin: 0 }}><strong>배송 주소:</strong> [{selectedOrder.postal_code}] {selectedOrder.address} {selectedOrder.detail_address}</p>
-              <p style={{ margin: 0 }}><strong>배송 메모:</strong> {selectedOrder.shipping_memo || '없음'}</p>
-            </div>
-
-            <div>
-              <h4 style={{ fontSize: '0.9375rem', fontWeight: 700, margin: '0 0 12px' }}>주문 품목 내역 Items</h4>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {selectedOrder.items?.map((item, idx) => (
-                  <div key={idx} style={{ display: 'flex', gap: '12px', alignItems: 'center', borderBottom: '1px solid #f0f0f2', paddingBottom: '10px' }}>
-                    {item.image_url && <img src={item.image_url} alt="" style={{ width: '48px', height: '60px', objectFit: 'cover', borderRadius: '4px' }} />}
-                    <div style={{ flex: 1 }}>
-                      <p style={{ fontWeight: 600, fontSize: '0.875rem', margin: 0 }}>{item.product_name_ko}</p>
-                      {item.company_name && <p style={{ fontSize: '0.7rem', color: '#a16207', margin: 0, fontWeight: 600 }}>{item.company_name}</p>}
-                      <p style={{ fontSize: '0.75rem', color: '#71717a', margin: 0 }}>{sizeLabel(item.size, item.length_type)} / {item.color} • {item.quantity}개</p>
-                    </div>
-                    <span style={{ fontWeight: 700, fontSize: '0.875rem' }}>{formatKRW(item.price * item.quantity)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ borderTop: '1px solid #e4e4e7', paddingTop: '16px', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.875rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>상품 합계 Subtotal:</span>
-                <span>{formatKRW(selectedOrder.subtotal)}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>배송비 Shipping:</span>
-                <span>{formatKRW(selectedOrder.shipping_fee)}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.125rem', fontWeight: 700, borderTop: '1px dashed #e4e4e7', paddingTop: '10px' }}>
-                <span>최종 결제 금액 Total:</span>
-                <span style={{ color: 'var(--adm-accent)' }}>{formatKRW(selectedOrder.total_amount)}</span>
-              </div>
-            </div>
+            <AdminPaymentActions key={selectedOrder.id} orderId={selectedOrder.id} />
           </div>
         )}
       </Drawer>

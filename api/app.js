@@ -1307,7 +1307,7 @@ app.post('/api/v1/orders', authenticate, checkoutLimiter, async (req, res) => {
       const base = v.products || {};
       const unit = Math.max(1, (base.discount_price || base.price || 0) + (v.price_delta || 0));
       subtotal += unit * totalQty;
-      lines.push({ variant_id: v.id, quantity: totalQty, unit_price: unit, snapshot: { sku: v.sku, color: v.color, size: v.size, length_type: v.length_type || null } });
+      lines.push({ variant_id: v.id, quantity: totalQty, unit_price: unit, snapshot: { sku: v.sku, product_number: base.sku, color: v.color, size: v.size, length_type: v.length_type || null } });
     }
     const offerDiscount = checkoutSavings(lines, variants) +
       (coupon_code ? 0 : automaticSavings(lines, variants, await currentCampaign(database()), null));

@@ -1880,7 +1880,9 @@ export function registerAdminRoutes(app, ctx) {
       product_name_ko: names?.[i.variant_id]?.name_ko || i.snapshot?.sku || '',
       product_name_en: names?.[i.variant_id]?.name_en || '',
       company_name: names?.[i.variant_id]?.company_name || i.snapshot?.company_name || '',
+      // Keep the variant SKU for reports. The product number is shared across sizes.
       product_sku: i.snapshot?.sku || '',
+      product_number: i.snapshot?.product_number || names?.[i.variant_id]?.sku || '',
       image_url: media[i.variant_id] || '', price: i.unit_price, quantity: i.quantity,
       size: i.snapshot?.size || '', color: i.snapshot?.color || '',
       length_type: i.snapshot?.length_type || names?.[i.variant_id]?.length_type || null,
@@ -1937,7 +1939,7 @@ export function registerAdminRoutes(app, ctx) {
     let names = {};
     let media = {};
     if (vids.length) {
-      const vars = await fetchInChunks(chunk => database().from('product_variants').select('id,product_id,length_type,products(name_ko,name_en,company_name)').in('id', chunk).order('id'), vids).catch(() => []);
+      const vars = await fetchInChunks(chunk => database().from('product_variants').select('id,product_id,length_type,products(sku,name_ko,name_en,company_name)').in('id', chunk).order('id'), vids).catch(() => []);
       const pidByVid = {};
       for (const v of (vars || [])) { names[v.id] = { ...v.products, length_type: v.length_type }; if (v.product_id) pidByVid[v.id] = v.product_id; }
       const pids = [...new Set(Object.values(pidByVid))];
@@ -1975,7 +1977,7 @@ export function registerAdminRoutes(app, ctx) {
     const vids = [...new Set((items || []).map(i => i.variant_id))];
     let names = {};
     if (vids.length) {
-      const { data: vars } = await database().from('product_variants').select('id,product_id,length_type,products(name_ko,name_en,company_name)').in('id', vids);
+      const { data: vars } = await database().from('product_variants').select('id,product_id,length_type,products(sku,name_ko,name_en,company_name)').in('id', vids);
       for (const v of (vars || [])) names[v.id] = { ...v.products, length_type: v.length_type };
     }
     const payments = await loadPaymentsByOrder([orderId]);
@@ -2206,7 +2208,7 @@ export function registerAdminRoutes(app, ctx) {
         const base = v.products || {};
         const unit = Math.max(1, (base.discount_price || base.price || 0) + (v.price_delta || 0));
         subtotal += unit * it.quantity;
-        lines.push({ variant_id: v.id, quantity: it.quantity, unit_price: unit, snapshot: { sku: v.sku, color: v.color, size: v.size, length_type: v.length_type || null } });
+        lines.push({ variant_id: v.id, quantity: it.quantity, unit_price: unit, snapshot: { sku: v.sku, product_number: base.sku, color: v.color, size: v.size, length_type: v.length_type || null } });
       }
       let discount = 0;
       let couponCode = null;
