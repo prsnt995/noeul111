@@ -1,5 +1,6 @@
 import { getAdminClient, sleep, newLeaseToken, alertOps } from './client.js';
 import { notificationService } from '../services/notificationService.js';
+import { orderOptions } from '../../src/utils/orderOptions.js';
 
 let workerRunning = false;
 
@@ -17,16 +18,18 @@ async function fetchOrder(supabase, orderId) {
 }
 
 async function fetchOrderItems(supabase, orderId) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('order_items')
-    .select('quantity,unit_price,snapshot,product_variants(sku,color,size,products(name_ko,name_en))')
+    .select('quantity,unit_price,snapshot,product_variants(sku,color,size,length_type,products(name_ko,name_en))')
     .eq('order_id', orderId);
+  if (error) throw error;
   return (data || []).map(item => ({
     name: item.product_variants?.products?.name_ko
       || item.product_variants?.products?.name_en
       || item.snapshot?.sku
       || '상품',
-    sku: item.product_variants?.sku || item.snapshot?.sku || '',
+    sku: item.snapshot?.sku || item.product_variants?.sku || '',
+    ...orderOptions(item.snapshot, item.product_variants),
     quantity: item.quantity,
     unit_price: item.unit_price,
   }));

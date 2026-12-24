@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { colorLabel, sizeLabel } from '../../src/utils/storeLabels.js';
 
 const CS_TARGET_EMAIL = process.env.CS_TARGET_EMAIL || 'noeulenterprises@gmail.com';
 
@@ -32,17 +33,19 @@ export function renderTemplate(template, data = {}) {
   switch (template) {
     case 'order-confirmation': {
       const items = Array.isArray(d.items) ? d.items : [];
-      const rows = items.map(it => {
+      const lines = items.map(it => {
         const name = it.product_name || it.name || it.sku || '상품';
-        return `<li>${escapeHtml(name)} × ${escapeHtml(it.quantity ?? 1)}</li>`;
-      }).join('');
+        const options = [sizeLabel(it.size, it.length_type), colorLabel(it.color)].filter(Boolean).join(' / ');
+        return `${name}${options ? ' · ' + options : ''} × ${it.quantity ?? 1}`;
+      });
+      const rows = lines.map(line => `<li>${escapeHtml(line)}</li>`).join('');
       return {
         html: wrap('주문이 접수되었습니다', `
           <p>주문번호 <strong>${escapeHtml(d.order_number)}</strong></p>
           <p>결제 금액 <strong>${money(d.total_amount)}원</strong></p>
           ${rows ? `<ul style="padding-left:18px;margin:14px 0;">${rows}</ul>` : ''}
           <p>입금/결제가 확인되면 발송 준비를 시작합니다.</p>`),
-        text: `NOEUL 주문 확인\n주문번호: ${d.order_number || ''}\n결제 금액: ${money(d.total_amount)}원`,
+        text: [`NOEUL 주문 확인\n주문번호: ${d.order_number || ''}\n결제 금액: ${money(d.total_amount)}원`, ...lines].join('\n'),
       };
     }
     case 'shipping-update':

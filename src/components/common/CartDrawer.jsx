@@ -170,7 +170,7 @@ export function CartDrawer() {
                       flexShrink: 0,
                     }}
                   >
-                    <img
+                    {item.image_url ? <img
                       src={getOptimizedImageUrl(item.image_url, 240)}
                       onError={event=>{if(item.image_url && event.currentTarget.getAttribute('src')!==item.image_url)event.currentTarget.src=item.image_url;}}
                       alt={item.name_ko}
@@ -181,7 +181,7 @@ export function CartDrawer() {
                         height: '100%',
                         objectFit: 'contain',
                       }}
-                    />
+                    /> : <span>{colorLabel(item.color_ko || item.color_en)}</span>}
                   </div>
 
                   {/* Item Details */}

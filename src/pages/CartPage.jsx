@@ -138,13 +138,13 @@ export function CartPage() {
                     borderBottom: '1px solid var(--border-subtle)',
                   }}
                 >
-                  <img
+                  {item.image_url && <img
                     src={getOptimizedImageUrl(item.image_url, 240)}
                     alt={item.name_ko}
                     loading="lazy"
                     decoding="async"
                     style={{ width: '90px', height: '115px', objectFit: 'cover', borderRadius: '4px' }}
-                  />
+                  />}
 
                   <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                     <div>

@@ -1,4 +1,5 @@
 import { FIRST_CODE } from '../utils/firstOrder.js';
+import { optionImage } from '../utils/orderOptions.js';
 import { useWinter } from '../hooks/useWinter.js';
 import { WINTER_CODE, winterSavings } from '../utils/winter.js';
 import { useAuth } from './AuthContext.jsx';
@@ -35,12 +36,8 @@ function resolveVariant(product, sizeVal, colorNameKo, colorNameEn, colorRaw, le
     (norm(x.color) === norm(colorNameKo) || norm(x.color) === norm(colorNameEn) || norm(x.color) === norm(colorRawName)) &&
     lenOk(x)
   );
-  if (match) return match;
-  // If the store only offers one variant, it is safe to use it. Otherwise a
-  // loose size-only/color-only fallback could add a different SKU than the
-  // customer selected, so return null and let the caller ask again.
-  const active = variants.filter(x => x.active !== false);
-  return active.length === 1 && !lengthVal && !active[0].length_type ? active[0] : null;
+  // A single remaining SKU can still be a different size or colour.
+  return match || null;
 }
 
 /**
@@ -88,8 +85,9 @@ export function buildLine(product, size, color, quantity = 1, length = null) {
       price: product.price,
       discount_price: product.discount_price,
       unit_price: unitPrice,
-      image_url: product.media?.find(m => m.color === variant?.color)?.url ||
-        (Array.isArray(product.images) ? product.images[0] : (product.image_url || '')),
+      image_url: product.media?.length
+        ? optionImage(product.media, variant_id, variant?.color || colorNameKo)
+        : (product.images?.[0] || product.image_url || ''),
       size: sizeVal,
       length_type: variant?.length_type || length || null,
       color_ko: colorNameKo,

@@ -1,4 +1,5 @@
 import { cleanBanner } from './winter.js';
+import { groupOrderMedia, optionImage, orderOptions } from '../src/utils/orderOptions.js';
 import { WINTER_KEY, WINTER_SLOTS } from '../src/utils/winter.js';
 import { calculateShippingFee, shippingPolicy } from '../src/utils/shipping.js';
 import { validOffer } from '../src/utils/offers.js';
@@ -1869,24 +1870,37 @@ export function registerAdminRoutes(app, ctx) {
     return new Map((data || []).map(p => [p.order_id, p]));
   }
 
-  function toAdminOrder(o, items, names, extra = {}) {
+  async function adminOrderProducts(items) {
+    const vids = (items || []).map(i => i.variant_id);
+    const variants = await fetchInChunks(chunk => database().from('product_variants')
+      .select('id,product_id,sku,color,size,length_type,products(sku,name_ko,name_en,company_name)')
+      .in('id', chunk).order('id'), vids).catch(() => []);
+    const media = await fetchInChunks(chunk => database().from('product_media')
+      .select('product_id,variant_id,color,url,sort_order,published').in('product_id', chunk)
+      .order('product_id').order('sort_order').order('id'), variants.map(v => v.product_id)).catch(() => []);
+    return { variants: new Map(variants.map(v => [v.id, v])), media: groupOrderMedia(media) };
+  }
+
+  function toAdminOrder(o, items, catalog, extra = {}) {
     const addr = o.address || {};
     const pay = extra.payment || null;
-    const media = extra.media || {};
     const ship = extra.ship || null;
     const orderPaid = PAID_ORDER_STATUSES.includes(o.status);
     const paymentMethod = derivePaymentMethod(o, pay);
-    const lines = (items || []).map(i => ({
-      product_name_ko: names?.[i.variant_id]?.name_ko || i.snapshot?.sku || '',
-      product_name_en: names?.[i.variant_id]?.name_en || '',
-      company_name: names?.[i.variant_id]?.company_name || i.snapshot?.company_name || '',
-      // Keep the variant SKU for reports. The product number is shared across sizes.
-      product_sku: i.snapshot?.sku || '',
-      product_number: i.snapshot?.product_number || names?.[i.variant_id]?.sku || '',
-      image_url: media[i.variant_id] || '', price: i.unit_price, quantity: i.quantity,
-      size: i.snapshot?.size || '', color: i.snapshot?.color || '',
-      length_type: i.snapshot?.length_type || names?.[i.variant_id]?.length_type || null,
-    }));
+    const lines = (items || []).map(i => {
+      const variant = catalog.variants.get(i.variant_id);
+      const product = variant?.products;
+      const options = orderOptions(i.snapshot, variant);
+      return {
+        product_name_ko: product?.name_ko || i.snapshot?.sku || '',
+        product_name_en: product?.name_en || '',
+        company_name: product?.company_name || i.snapshot?.company_name || '',
+        product_sku: i.snapshot?.sku || variant?.sku || '',
+        product_number: i.snapshot?.product_number || product?.sku || '',
+        image_url: optionImage(catalog.media.get(variant?.product_id), i.variant_id, options.color),
+        price: i.unit_price, quantity: i.quantity, ...options,
+      };
+    });
     return {
       id: o.id, order_number: o.order_number, created_at: o.created_at,
       order_source: normalizeOrderSource(o.order_source),
@@ -1923,8 +1937,7 @@ export function registerAdminRoutes(app, ctx) {
     };
   }
 
-  // Batched list projection: 5 queries total regardless of page size
-  // (replaces the per-row adminOrderDetail N+1 in the list endpoint).
+  // Load products and images in batches across the entire page.
   async function adminOrderList(orderRows) {
     const rows = orderRows || [];
     if (!rows.length) return [];
@@ -1935,25 +1948,7 @@ export function registerAdminRoutes(app, ctx) {
       fetchInChunks(chunk => database().from('profiles').select('id,email').in('id', chunk).order('id'), rows.map(o => o.user_id)).catch(() => []),
       loadPaymentsByOrder(ids),
     ]);
-    const vids = [...new Set((list || []).map(i => i.variant_id).filter(Boolean))];
-    let names = {};
-    let media = {};
-    if (vids.length) {
-      const vars = await fetchInChunks(chunk => database().from('product_variants').select('id,product_id,length_type,products(sku,name_ko,name_en,company_name)').in('id', chunk).order('id'), vids).catch(() => []);
-      const pidByVid = {};
-      for (const v of (vars || [])) { names[v.id] = { ...v.products, length_type: v.length_type }; if (v.product_id) pidByVid[v.id] = v.product_id; }
-      const pids = [...new Set(Object.values(pidByVid))];
-      if (pids.length) {
-        const mediaRows = await fetchInChunks(chunk => database().from('product_media').select('product_id,url,sort_order').in('product_id', chunk).order('product_id').order('sort_order').order('id'), pids).catch(() => []);
-        const firstByProduct = new Map();
-        for (const m of (mediaRows || [])) {
-          if (!firstByProduct.has(m.product_id)) firstByProduct.set(m.product_id, m.url);
-        }
-        for (const [vid, pid] of Object.entries(pidByVid)) {
-          if (firstByProduct.has(pid)) media[vid] = firstByProduct.get(pid);
-        }
-      }
-    }
+    const catalog = await adminOrderProducts(list);
     const emailByUser = Object.fromEntries(((profiles || []).map(p => [p.id, p.email])));
     const itemsByOrder = new Map();
     for (const it of list) {
@@ -1964,8 +1959,8 @@ export function registerAdminRoutes(app, ctx) {
     for (const s of (shipments || [])) {
       if (!shipByOrder.has(s.order_id)) shipByOrder.set(s.order_id, s);
     }
-    return rows.map(o => toAdminOrder(o, itemsByOrder.get(o.id) || [], names, {
-      media, ship: shipByOrder.get(o.id) || null, email: emailByUser[o.user_id] || '',
+    return rows.map(o => toAdminOrder(o, itemsByOrder.get(o.id) || [], catalog, {
+      ship: shipByOrder.get(o.id) || null, email: emailByUser[o.user_id] || '',
       payment: payments.get(o.id) || null,
     }));
   }
@@ -1974,14 +1969,8 @@ export function registerAdminRoutes(app, ctx) {
     const { data: order } = await database().from('orders').select('*').eq('id', orderId).maybeSingle();
     if (!order) return null;
     const { data: items } = await database().from('order_items').select('*').eq('order_id', orderId);
-    const vids = [...new Set((items || []).map(i => i.variant_id))];
-    let names = {};
-    if (vids.length) {
-      const { data: vars } = await database().from('product_variants').select('id,product_id,length_type,products(sku,name_ko,name_en,company_name)').in('id', vids);
-      for (const v of (vars || [])) names[v.id] = { ...v.products, length_type: v.length_type };
-    }
-    const payments = await loadPaymentsByOrder([orderId]);
-    return toAdminOrder(order, items, names, { payment: payments.get(orderId) || null });
+    const [catalog, payments] = await Promise.all([adminOrderProducts(items), loadPaymentsByOrder([orderId])]);
+    return toAdminOrder(order, items, catalog, { payment: payments.get(orderId) || null });
   }
 
   /**

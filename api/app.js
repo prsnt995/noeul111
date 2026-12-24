@@ -1,4 +1,5 @@
 import { checkoutRewards } from '../src/utils/rewards.js';
+import { groupOrderMedia, optionImage, orderOptions } from '../src/utils/orderOptions.js';
 import { calculateShippingFee, shippingPolicy } from '../src/utils/shipping.js';
 import { FIRST_CODE, isFirstCoupon,firstOrderDiscount } from '../src/utils/firstOrder.js';
 import {canUseFirstOrder, firstOrderClaimGuard} from './firstOrder.js';
@@ -1474,7 +1475,7 @@ app.post('/api/v1/orders', authenticate, checkoutLimiter, async (req, res) => {
   }
 });
 // Customer order history enrichment: order_items carry only variant refs +
-// snapshots, so join variants → products (names) + first media (thumb) and the
+// snapshots, so join variants → products (names) + matching photos and the
 // latest shipment (courier/tracking). Batched: 4 queries regardless of rows.
 async function enrichCustomerOrders(orderRows) {
   const orders = orderRows || [];
@@ -1486,27 +1487,31 @@ async function enrichCustomerOrders(orderRows) {
   ]);
   const list = items || [];
   const variantIds = [...new Set(list.map(i => i.variant_id).filter(Boolean))];
-  let variantMap = new Map();
+  const variantMap = new Map();
+  let mediaByProduct = new Map();
   if (variantIds.length) {
     const { data: variants } = await database().from('product_variants').select('id,color,size,length_type,product_id,products(id,name_ko,name_en)').in('id', variantIds).then(r => r, () => ({ data: [] }));
     // Media keyed by product_id: resolve product ids from variants first.
     const productIds = [...new Set((variants || []).map(v => v.product_id).filter(Boolean))];
-    let mediaByProduct = new Map();
     if (productIds.length) {
-      const { data: mediaRows } = await database().from('product_media').select('product_id,url,sort_order').in('product_id', productIds).order('sort_order').then(r => r, () => ({ data: [] }));
-      for (const m of (mediaRows || [])) {
-        if (!mediaByProduct.has(m.product_id)) mediaByProduct.set(m.product_id, m.url);
-      }
+      const { data: mediaRows } = await database().from('product_media')
+        .select('product_id,variant_id,color,url,sort_order,published')
+        .in('product_id', productIds).order('sort_order').order('id').then(r => r, () => ({ data: [] }));
+      mediaByProduct = groupOrderMedia(mediaRows);
     }
-    for (const v of (variants || [])) {
-      variantMap.set(v.id, { color: v.color, size: v.size, length_type: v.length_type, name_ko: v.products?.name_ko || '', name_en: v.products?.name_en || '', image_url: mediaByProduct.get(v.product_id) || '' });
-    }
+    for (const v of (variants || [])) variantMap.set(v.id, v);
   }
   const itemsByOrder = new Map();
   for (const it of list) {
     const v = variantMap.get(it.variant_id) || {};
     const snap = it.snapshot || {};
-    const entry = { ...it, price: it.unit_price, size: snap.size || v.size || '', length_type: snap.length_type || v.length_type || null, color: snap.color || v.color || '', product_name_ko: v.name_ko || snap.sku || '', product_name_en: v.name_en || snap.sku || '', image_url: v.image_url || '' };
+    const options = orderOptions(snap, v);
+    const entry = {
+      ...it, price: it.unit_price, ...options,
+      product_name_ko: v.products?.name_ko || snap.sku || '',
+      product_name_en: v.products?.name_en || snap.sku || '',
+      image_url: optionImage(mediaByProduct.get(v.product_id), it.variant_id, options.color),
+    };
     if (!itemsByOrder.has(it.order_id)) itemsByOrder.set(it.order_id, []);
     itemsByOrder.get(it.order_id).push(entry);
   }

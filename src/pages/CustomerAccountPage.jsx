@@ -483,13 +483,13 @@ export function CustomerAccountPage() {
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '20px' }}>
                         {order.items?.map((item, idx) => (
                           <div key={idx} style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-                            <img
+                            {item.image_url && <img
                               src={getOptimizedImageUrl(item.image_url, 120)}
                               alt={item.product_name_ko}
                               loading="lazy"
                               decoding="async"
                               style={{ width: '56px', height: '70px', objectFit: 'cover', borderRadius: '4px' }}
-                            />
+                            />}
                             <div style={{ flex: 1 }}>
                               <h4 style={{ fontSize: '0.9375rem', fontWeight: 600 }}>
                                 {item.product_name_ko || item.product_name_en}
