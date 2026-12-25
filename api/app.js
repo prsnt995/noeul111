@@ -2023,6 +2023,28 @@ app.get('/api/v1/cron/ads-sync', async (req, res) => {
   }
 });
 
+// Meta's retailer IDs are variant UUIDs. Only return live, requested options.
+app.get('/api/v1/catalog/meta-options', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const ids = typeof req.query.ids === 'string' ? req.query.ids.toLowerCase().split(',') : [];
+  if (!ids.length || ids.length > 50 || ids.some(id => !UUID_RE.test(id))) {
+    return error(res, 400, 'INVALID_ITEM');
+  }
+  try {
+    const { data, error: lookupError } = await database().from('products')
+      .select('id,slug,name_ko,name_en,sku,price,discount_price,offer,product_variants!inner(id,sku,size,color,length_type,stock,reserved,price_delta),product_media(url,color,variant_id,published,sort_order)')
+      .eq('is_active', true).eq('product_variants.active', true).in('product_variants.id', ids)
+      .eq('product_media.published', true);
+    if (lookupError) return error(res, 503, 'CATALOG_UNAVAILABLE');
+    const products = data.map(row => {
+      const { product_media, product_variants, ...product } = row;
+      const { media, variants } = normalizeProduct({ product_media, product_variants });
+      return { ...product, media, variants };
+    });
+    return res.json({ success: true, data: products });
+  } catch { return error(res, 503, 'CATALOG_UNAVAILABLE'); }
+});
+
 // PRODUCT FEED (Meta Catalog / Google Shopping)
 // Generates an XML product feed for Meta Ads Advantage+ Shopping campaigns.
 // Public endpoint (no auth) — cached by Vercel. Registered under /api/v1 so it

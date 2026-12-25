@@ -241,7 +241,7 @@ export function TossPaymentSuccessPage() {
         if (mode === 'buynow') {
           // Buy Now must not wipe the cart the customer never checked out.
           clearBuyNowRef.current();
-        } else {
+        } else if (mode !== 'meta') {
           // Clear the React cart too, not just localStorage: otherwise the header
           // badge and cart page keep showing items already bought.
           clearCartRef.current();

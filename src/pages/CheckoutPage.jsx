@@ -19,18 +19,22 @@ const toForm = addr => addr ? ({
   detail_address: addr.detail_address || '',
 }) : { ...emptyForm };
 
-export function CheckoutPage() {
-  const { items: cartItems, buyNowItem, clearBuyNow, appliedCoupon, clearAppliedCoupon } = useCart();
+export function CheckoutPage({ metaItems, metaCoupon } = {}) {
+  const { items: cartItems, buyNowItem, clearBuyNow, appliedCoupon: cartCoupon, clearAppliedCoupon: clearCartCoupon } = useCart();
+  const [metaCode, setMetaCode] = useState(metaCoupon);
+  const appliedCoupon = metaItems ? (metaCode ? { code: metaCode } : null) : cartCoupon;
+  const clearAppliedCoupon = metaItems ? () => setMetaCode('') : clearCartCoupon;
   const { user, isLoggedIn } = useAuth();
   const { showToast } = useToast();
   const [, setLocation] = useLocation();
   const search = useSearch();
   // Buy Now checks out the selected options and leaves the cart untouched.
-  const isBuyNow = useMemo(() => new URLSearchParams(search || '').get('mode') === 'buynow', [search]);
-  const items = useMemo(
+  const isBuyNow = !metaItems && new URLSearchParams(search || '').get('mode') === 'buynow';
+  const regularItems = useMemo(
     () => (isBuyNow ? (buyNowItem?.extras ? [buyNowItem, ...buyNowItem.extras] : buyNowItem?.extra ? [buyNowItem, buyNowItem.extra] : buyNowItem ? [buyNowItem] : []) : cartItems),
     [isBuyNow, buyNowItem, cartItems]
   );
+  const items = metaItems || regularItems;
   // Same option already in the cart is the exact case that used to inflate the
   // quantity (1→2→3). Explain that it is not part of this order.
   const duplicateInCart = useMemo(() => {
@@ -210,7 +214,7 @@ export function CheckoutPage() {
       if (!orderRes.data?.order_number) throw new Error('주문을 확인할 수 없습니다.');
       // The success page has to know which piece of state to clear once the
       // payment is confirmed: buy-now must never wipe the customer's cart.
-      try { sessionStorage.setItem('noeul_checkout_mode', isBuyNow ? 'buynow' : 'cart'); } catch { /* storage unavailable */ }
+      try { sessionStorage.setItem('noeul_checkout_mode', metaItems ? 'meta' : isBuyNow ? 'buynow' : 'cart'); } catch { /* storage unavailable */ }
       if (isBuyNow) clearBuyNow();
       // Keep cart contents until an authoritative paid result; a redirect or
       // order creation is not proof of payment. Do not lose later cart changes.
@@ -260,7 +264,7 @@ export function CheckoutPage() {
     {missingVariant && <p style={{ color: '#b45309', background: '#fef3c7', padding: '10px 12px', borderRadius: 6, fontSize: 13 }}>일부 장바구니 항목이 이전 버전에서 저장되었습니다. 해당 상품을 제거 후 다시 담아주세요.</p>}
     <form onSubmit={submit} noValidate>
     <section className="checkout-panel"><h2>주문 상품과 결제금액</h2>
-      {items.map(i => <p key={i.id}>{i.name_ko || i.name_en} · {sizeLabel(i.size, i.length_type)} / {colorLabel(i.color_ko || i.color_en)} · {i.quantity}개</p>)}
+      {items.map(i => <p key={i.id}>{metaItems && i.image_url && <img src={i.image_url} alt="" width="56" height="70" style={{ verticalAlign: 'middle', objectFit: 'cover', marginRight: 12 }} />}{i.name_ko || i.name_en} · {sizeLabel(i.size, i.length_type)} / {colorLabel(i.color_ko || i.color_en)} · {i.quantity}개</p>)}
       {quote?.points_balance != null && <div style={{ background: '#f8f5f1', padding: 16, marginBlock: 12 }}>
         <label><input type="checkbox" checked={usePoints} disabled={!quote.points_balance || submitting}
           onChange={e => setUsePoints(e.target.checked)} /> 보유 포인트 사용 · {quote.points_balance.toLocaleString('ko-KR')}P</label>

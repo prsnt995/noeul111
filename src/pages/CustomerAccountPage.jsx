@@ -1,4 +1,5 @@
 import { sizeLabel } from '../utils/storeLabels.js';
+import { resumeSelection } from '../utils/metaCheckout.js';
 import { productOffer } from '../utils/offers.js';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation, Link } from 'wouter';
@@ -103,6 +104,11 @@ export function CustomerAccountPage() {
   useEffect(() => {
     if (!isLoggedIn) {
       setLocation('/auth');
+      return;
+    }
+    const resume = resumeSelection();
+    if (resume) {
+      setLocation(resume, { replace: true });
       return;
     }
 
