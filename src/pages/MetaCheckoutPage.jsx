@@ -41,7 +41,7 @@ function Selection({ search }) {
   if (isLoggedIn) return <CheckoutPage metaItems={result.items} metaCoupon={selection.coupon} />;
 
   return wrap(<>
-    <MetaOrderSummary items={result.items} />
+    <MetaOrderSummary items={result.items} showSubtotal />
     {selection.coupon && <p style={{ overflowWrap: 'anywhere' }}>쿠폰 · {selection.coupon} (로그인 후 적용 여부 확인)</p>}
     <p style={{ fontSize: 14, margin: '16px 0' }}>로그인 후 결제 금액과 배송지를 확인해 주세요. 기존 장바구니는 그대로 유지됩니다.</p>
     <button type="button" onClick={() => rememberSelection(selection) ? navigate('/auth') : setStorageError(true)}

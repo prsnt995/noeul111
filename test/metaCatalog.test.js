@@ -33,6 +33,9 @@ it('keeps a two-pair offer unavailable until a whole set is in stock', () => {
   expect([...catalogRows(mix)].map(r => r[4])).toEqual(['out of stock', 'in stock']);
   const { items } = resolveSelection(parseSelection('products=' + two.id + ':1'), [mix], buildLine);
   expect(items[0]).toMatchObject({ catalogQuantity: 1, quantity: 2 });
+  const summary = renderToStaticMarkup(React.createElement(MetaOrderSummary, { items, showSubtotal: true }));
+  expect(summary).toContain('상품 소계</span><span>41,000원');
+  expect(summary).not.toContain('82,000원');
 });
 it('shows the exact Meta titles and cart quantities to signed-out and signed-in shoppers', () => {
   const sel = parseSelection('products=' + one.id + '%3A3%2C' + two.id + '%3A2&cart_origin=meta_shops');
@@ -41,6 +44,11 @@ it('shows the exact Meta titles and cart quantities to signed-out and signed-in 
   expect(html).toContain('선택 상품 2종 · 총 수량 5개');
   expect(html).toContain('data-quantity="3"');
   expect(html).toContain('data-quantity="2"');
+  expect(html).not.toContain('상품 소계');
+  const guest = renderToStaticMarkup(React.createElement(MetaOrderSummary, { items, showSubtotal: true }));
+  expect(guest).toContain('상품금액 123,000원');
+  expect(guest).toContain('상품금액 82,000원');
+  expect(guest).toContain('상품 소계</span><span>205,000원');
   for (const row of catalogRows(product)) expect(html).toContain(row[2]);
 });
 it('reads beyond one page and fails safely if any page is missing', async () => {
