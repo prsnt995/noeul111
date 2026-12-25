@@ -1,4 +1,5 @@
 import { productOffer } from './offers.js';
+import { metaListing } from './metaListing.js';
 
 const entry = /^([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}):([1-9]\d?)$/i;
 const pendingKey = 'noeul_meta_pending';
@@ -45,7 +46,7 @@ export function resolveSelection({ quantities }, products, buildLine) {
     if (variant.active === false || line?.variant_id !== id || !(line.max_stock >= qty)) {
       return { error: '선택한 옵션의 재고가 부족합니다. 상품 페이지에서 다시 선택해 주세요.', href };
     }
-    items.push({ ...line, href });
+    items.push({ ...line, href, catalogTitle: metaListing(product, variant).title, catalogQuantity: count });
   }
   return { items };
 }

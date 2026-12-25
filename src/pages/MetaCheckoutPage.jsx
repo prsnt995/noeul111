@@ -3,7 +3,7 @@ import { Link, useLocation, useSearch } from 'wouter';
 import { useAuth } from '../context/AuthContext.jsx';
 import { buildLine } from '../context/CartContext.jsx';
 import { api } from '../utils/api.js';
-import { colorLabel, sizeLabel } from '../utils/storeLabels.js';
+import { MetaOrderSummary } from '../components/MetaOrderSummary.jsx';
 import { parseSelection, rememberSelection, resolveSelection } from '../utils/metaCheckout.js';
 import { CheckoutPage } from './CheckoutPage.jsx';
 
@@ -41,13 +41,7 @@ function Selection({ search }) {
   if (isLoggedIn) return <CheckoutPage metaItems={result.items} metaCoupon={selection.coupon} />;
 
   return wrap(<>
-    {result.items.map(i => <Link key={i.id} href={i.href} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '16px 0', borderTop: '1px solid #dedad7' }}>
-      {i.image_url && <img src={i.image_url} alt="" width="80" height="100" style={{ objectFit: 'cover' }} />}
-      <div>
-        <strong>{i.name_ko || i.name_en}</strong>
-        <div>{colorLabel(i.color_ko)} · {sizeLabel(i.size, i.length_type)} · {i.offer?.type === 'mix' ? '1세트 (동일 색상 2개)' : i.quantity + '개'}</div>
-      </div>
-    </Link>)}
+    <MetaOrderSummary items={result.items} />
     {selection.coupon && <p style={{ overflowWrap: 'anywhere' }}>쿠폰 · {selection.coupon} (로그인 후 적용 여부 확인)</p>}
     <p style={{ fontSize: 14, margin: '16px 0' }}>로그인 후 결제 금액과 배송지를 확인해 주세요. 기존 장바구니는 그대로 유지됩니다.</p>
     <button type="button" onClick={() => rememberSelection(selection) ? navigate('/auth') : setStorageError(true)}

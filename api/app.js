@@ -1,4 +1,5 @@
 import { checkoutRewards } from '../src/utils/rewards.js';
+import { catalogCsv, loadCatalog } from './metaCatalog.js';
 import { groupOrderMedia, optionImage, orderOptions } from '../src/utils/orderOptions.js';
 import { calculateShippingFee, shippingPolicy } from '../src/utils/shipping.js';
 import { FIRST_CODE, isFirstCoupon,firstOrderDiscount } from '../src/utils/firstOrder.js';
@@ -2043,6 +2044,21 @@ app.get('/api/v1/catalog/meta-options', async (req, res) => {
     });
     return res.json({ success: true, data: products });
   } catch { return error(res, 503, 'CATALOG_UNAVAILABLE'); }
+});
+
+// Variant-level source for the Instagram Shop. Preserve the existing XML feed
+// and its SKU-based identifiers for any other integrations.
+app.get('/feed/instagram.csv', async (req, res) => {
+  try {
+    const csv = catalogCsv(await loadCatalog(database(), normalizeProduct));
+    res.set('Content-Type', 'text/csv; charset=utf-8');
+    res.set('Cache-Control', 'public, max-age=0, s-maxage=60, must-revalidate');
+    res.set('Content-Disposition', 'inline; filename="NOEUL-Instagram.csv"');
+    res.send(csv);
+  } catch {
+    res.set('Cache-Control', 'no-store');
+    error(res, 503, 'FEED_UNAVAILABLE');
+  }
 });
 
 // PRODUCT FEED (Meta Catalog / Google Shopping)
