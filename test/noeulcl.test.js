@@ -77,3 +77,17 @@ test('admin approval, account binding, staff removal, read-only access and revoc
   await admin({action:'revoke',expires:result.body.expires}).expect(200);
   await read().expect(403);
 });
+
+test('website item numbers and confirmed refunds are projected without payment references',()=>{
+  const sample={...order,items:[{...order.items[0],product_number:'0052',product_sku:'0052-M'}],
+    payment_status:'paid',payment_provider:'toss',payment_provider_status:'PARTIAL_CANCELED',
+    payment_balance_amount:750,payment_key:'private'};
+  const row=projectWebsiteOrder(sample);
+  expect(row.items[0]).toMatchObject({product_number:'0052',product_sku:'0052-M'});
+  expect(row.refunded_amount).toBe(250);
+  expect(JSON.stringify(row)).not.toContain('private');
+  for(const change of [{payment_provider:'manual'},{payment_mismatch:true},{payment_recovery_required:true},
+    {payment_needs_review:true},{payment_provider_status:'DONE'},{payment_balance_amount:null},{payment_balance_amount:-1}])
+    expect(projectWebsiteOrder({...sample,...change}).refunded_amount).toBeNull();
+  expect(projectWebsiteOrder({...sample,payment_provider_status:'CANCELED',payment_balance_amount:0}).refunded_amount).toBe(1000);
+});

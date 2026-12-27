@@ -40,10 +40,20 @@ export function projectWebsiteOrder(o) {
   if (o.order_source !== 'website' || !o.order_number || !o.items?.length) throw Error('invalid order');
   const {order_number, created_at, order_status, customer_name, customer_phone,
     total_amount, courier_name, tracking_number} = o;
-  return {order_number,created_at,order_status,customer_name,customer_phone,total_amount,
+  // Only report settled amounts from a consistent Toss ledger. Never expose
+  // payment identifiers, admin notes, recovery messages or the payment instrument.
+  const balance=o.payment_balance_amount;
+  const verified=o.payment_provider==='toss' && !o.payment_recovery_required && !o.payment_needs_review &&
+    !o.payment_mismatch && Number.isSafeInteger(total_amount) && Number.isSafeInteger(balance) &&
+    (o.payment_provider_status==='CANCELED' && balance===0 ||
+     o.payment_provider_status==='PARTIAL_CANCELED' && balance>0 && balance<total_amount);
+  const payment_status=o.payment_mismatch||o.payment_needs_review||o.payment_recovery_required?'review':
+    ['paid','refund_pending','refunded','failed','canceled','confirming','pending_payment'].includes(o.payment_status)?o.payment_status:null;
+  return {order_number,created_at,order_status,customer_name,customer_phone,total_amount,payment_status,
+    refunded_amount:verified?total_amount-balance:null,
     courier_name,tracking_number,order_source:'website',
-    items:o.items.map(({product_name_ko,product_sku,color,size,length_type,quantity}) =>
-      ({product_name_ko,product_sku,color,size,length_type,quantity}))};
+    items:o.items.map(({product_name_ko,product_number,product_sku,color,size,length_type,quantity}) =>
+      ({product_name_ko,product_number,product_sku,color,size,length_type,quantity}))};
 }
 
 export function registerNoeulCL(app,{database,adminGuard,adminOrderList,auditLog}) {

@@ -45,7 +45,7 @@ export function NoeulCLPanel() {
     <div style={{fontSize:14,lineHeight:1.6}}>
       {linked ? (state.expires>Date.now()?'연결 중':'만료됨')+' · '+new Date(state.expires).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'})+'까지' :
        account ? <><b>{account}</b> 계정에서 연동을 요청했습니다. 내 계정인지 확인하세요.<br/>
-       승인하면 90일간 자사몰 주문번호, 수령인 이름, 연락처, 주문 상품과 옵션, 수량, 금액, 주문 상태와 운송장 정보가 해당 계정으로 전송됩니다. 주문 변경이나 결제 권한은 부여되지 않습니다.</> :
+       승인하면 90일간 자사몰 주문번호, 수령인 이름, 연락처, 상품명과 품번, 옵션, 수량, 결제 금액과 상태, 확인된 환불액, 주문 상태와 운송장 정보가 해당 계정으로 전송됩니다. 주문 변경이나 결제 권한은 부여되지 않습니다.</> :
        state ? 'NoeulCL의 채널 관리에서 연결을 시작하세요.' : '연결 확인 중…'}
     </div>
     {notice&&<div role="status">{notice}</div>}
