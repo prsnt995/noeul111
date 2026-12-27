@@ -1,3 +1,4 @@
+import { NoeulCLPanel } from '../../components/admin/NoeulCLPanel.jsx';
 import { FREE_SHIPPING } from '../../utils/shipping.js';
 import React, { useState, useEffect } from 'react';
 import { AdminLayout } from '../../components/admin/AdminLayout.jsx';
@@ -131,6 +132,8 @@ export function AdminSettingsPage() {
       />
 
       <ErrorBanner message={errorMsg ? `설정 로드 실패: ${errorMsg}` : ''} onRetry={fetchSettings} />
+
+      <NoeulCLPanel />
 
       {/* Tab Navigation */}
       <div className="adm-card adm-filter-bar" role="tablist" aria-label="설정 메뉴">

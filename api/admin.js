@@ -1,3 +1,4 @@
+import { registerNoeulCL } from '../server/noeulcl.js';
 import { cleanBanner } from './winter.js';
 import { groupOrderMedia, optionImage, orderOptions } from '../src/utils/orderOptions.js';
 import { WINTER_KEY, WINTER_SLOTS } from '../src/utils/winter.js';
@@ -2025,6 +2026,8 @@ export function registerAdminRoutes(app, ctx) {
       status_counts: statusCounts,
     };
   }
+
+  registerNoeulCL(app, { database, adminGuard: needStep(R.orders), adminOrderList, auditLog });
 
   app.get('/api/v1/admin/orders', ...need(R.orders), async (req, res) => {
     try {
