@@ -109,7 +109,7 @@ export function registerNoeulCL(app,{database,adminGuard,adminOrderList,auditLog
       ]);
       if (staff.error || profile.error || !staff.data?.active || !['super_admin','admin'].includes(staff.data.role) ||
           profile.data?.disabled!==false) return unavailable(res);
-      const {data,count,error}=await db.from('orders').select('*',{count:'exact'}).eq('order_source','website')
+      const {data,count,error}=await db.from('orders').select('*',{count:'exact'}).eq('order_source','website').eq('history_archived', false)
         .order('created_at',{ascending:false}).order('id',{ascending:false}).range((page-1)*100,page*100-1);
       if (error || !Number.isSafeInteger(count) || !Array.isArray(data) ||
           data.some(o=>o.order_source!=='website')) throw Error('orders unavailable');

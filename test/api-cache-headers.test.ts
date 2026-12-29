@@ -40,13 +40,19 @@ describe('API cache headers', () => {
     '/api/v1/me/addresses',
     '/api/v1/cart',
     '/api/v1/wishlist',
-    '/api/v1/orders',
     '/api/v1/admin/products',
     '/api/v1/admin/audit-logs',
   ])('keeps user-specific GET %s private', async (path: string) => {
     const res = await request(app).get(path);
     expect(res.headers['cache-control']).toBe('private, max-age=0');
   });
+
+  it.each(['/api/v1/orders', '/api/v1/admin/orders', '/api/v1/noeulcl/orders'])(
+    'prevents cached order history after archival on %s', async (path: string) => {
+      const res = await request(app).get(path);
+      expect(res.headers['cache-control']).toBe('private, no-store');
+    },
+  );
 
   it('never publicly caches review submission', async () => {
     const res = await request(app).post('/api/v1/products/1/reviews').send({});

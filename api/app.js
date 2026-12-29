@@ -148,7 +148,7 @@ if (process.env.NODE_ENV !== 'production') app.use('/uploads', express.static(pa
 const PUBLIC_CACHE_CONTROL = 'public, max-age=30, s-maxage=60, stale-while-revalidate=120';
 const PUBLIC_CACHE_PATHS = ['/api/v1/store/settings/public'];
 const PUBLIC_CACHE_PREFIXES = ['/api/v1/catalog/', '/api/v1/content/', '/api/v1/pages/', '/api/v1/products/', '/api/v1/storefront/'];
-app.use((req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); res.set('Referrer-Policy', 'strict-origin-when-cross-origin'); if (req.method !== 'GET') { res.set('Cache-Control', 'no-store'); return next(); } const p = req.path; const pub = PUBLIC_CACHE_PATHS.includes(p) || PUBLIC_CACHE_PREFIXES.some(pre => p.startsWith(pre)); res.set('Cache-Control', pub ? PUBLIC_CACHE_CONTROL : 'private, max-age=0'); next(); });
+app.use((req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); res.set('Referrer-Policy', 'strict-origin-when-cross-origin'); if (req.method !== 'GET') { res.set('Cache-Control', 'no-store'); return next(); } const p = req.path; if (/^\/api\/v1\/(?:admin\/)?orders\/?$/.test(p)) { res.set('Cache-Control', 'private, no-store'); return next(); } const pub = PUBLIC_CACHE_PATHS.includes(p) || PUBLIC_CACHE_PREFIXES.some(pre => p.startsWith(pre)); res.set('Cache-Control', pub ? PUBLIC_CACHE_CONTROL : 'private, max-age=0'); next(); });
 
 const serverSb = env.SUPABASE_URL && (env.SUPABASE_SECRET_KEY || env.SUPABASE_PUBLISHABLE_KEY) ? createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY || env.SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }) : null;
 const cookieName = production ? 'noeul_session' : 'noeul_session';
@@ -1525,7 +1525,7 @@ async function enrichCustomerOrders(orderRows) {
     return { ...o, items: itemsByOrder.get(o.id) || [], courier_name: s?.courier_name || '', tracking_number: s?.tracking_number || '' };
   });
 }
-app.get('/api/v1/orders', authenticate, async (req, res) => { try { const { data, error: e } = await database().from('orders').select('*').eq('user_id', req.locals.session.user_id).order('created_at', { ascending: false }).limit(100); if (e) throw e; res.json({ success: true, data: await enrichCustomerOrders(data || []) }); } catch { error(res, 503, 'ORDERS_UNAVAILABLE'); } });
+app.get('/api/v1/orders', authenticate, async (req, res) => { try { const { data, error: e } = await database().from('orders').select('*').eq('user_id', req.locals.session.user_id).eq('history_archived', false).order('created_at', { ascending: false }).limit(100); if (e) throw e; res.json({ success: true, data: await enrichCustomerOrders(data || []) }); } catch { error(res, 503, 'ORDERS_UNAVAILABLE'); } });
 app.get('/api/v1/orders/:publicId', authenticate, async (req, res) => { try { const { data: order } = await database().from('orders').select('*').eq('order_number', req.params.publicId).eq('user_id', req.locals.session.user_id).maybeSingle(); if (!order) return error(res, 404, 'ORDER_NOT_FOUND'); const enriched = await enrichCustomerOrders([order]); const full = enriched[0] || order; res.json({ success: true, data: { ...full, items: full.items || [] } }); } catch { error(res, 503, 'ORDERS_UNAVAILABLE'); } });
 
 // Cancel order (finding #21): idempotent release of stock reservations and

@@ -461,7 +461,7 @@ export function registerAdminRoutes(app, ctx) {
       const staleCutoff = new Date(Date.now() - 5 * 60 * 1000).toISOString();
       const todayStart = kstPeriodStart('day');
       const [ordersRes, productsRes, variantsRes, profilesRes, totals, staleConfirming, recoveryPending, needsReview, channelRows, paymentRows, refundRows] = await Promise.all([
-        database().from('orders').select('*').order('created_at', { ascending: false }).limit(Math.max(recentLimit, 100)).then(r => r, e => { console.error('dashboard orders error', e); return { data: [] }; }),
+        database().from('orders').select('*').eq('history_archived', false).order('created_at', { ascending: false }).limit(Math.max(recentLimit, 100)).then(r => r, e => { console.error('dashboard orders error', e); return { data: [] }; }),
         // Page through instead of relying on PostgREST's 1000-row default:
         // total counts and low-stock detection must not silently truncate.
         fetchAllRows(() => database().from('products').select('id,gender,is_active,is_new,sku,name_ko').order('id'))
@@ -483,7 +483,7 @@ export function registerAdminRoutes(app, ctx) {
         // All orders in one pass: builds the channel breakdown, the exact
         // payment-mismatch count and the paid trend without per-card row caps.
         (async () => {
-          const make = (cols) => () => database().from('orders').select(cols).order('id');
+          const make = (cols) => () => database().from('orders').select(cols).eq('history_archived', false).order('id');
           try { return await fetchAllRows(make('id,order_source,status,amount,created_at,paid_at')); }
           catch {
             // Pre-migration DBs have no paid_at column.
@@ -635,7 +635,7 @@ export function registerAdminRoutes(app, ctx) {
       if (e) throw e;
       const ids = (customers || []).map(c => c.id);
       const [{ data: orders }, { data: addresses }] = await Promise.all([
-        ids.length ? database().from('orders').select('user_id,amount,status').in('user_id', ids).then(r => r, () => ({ data: [] })) : Promise.resolve({ data: [] }),
+        ids.length ? database().from('orders').select('user_id,amount,status').eq('history_archived', false).in('user_id', ids).then(r => r, () => ({ data: [] })) : Promise.resolve({ data: [] }),
         ids.length ? database().from('addresses').select('user_id,recipient,phone,postal_code,address,detail_address,created_at').in('user_id', ids).order('created_at', { ascending: false }).then(r => r, () => ({ data: [] })) : Promise.resolve({ data: [] }),
       ]);
       const agg = {};
@@ -674,7 +674,7 @@ export function registerAdminRoutes(app, ctx) {
       const { data: profile } = await database().from('profiles').select('*').eq('id', req.params.id).maybeSingle();
       if (!profile) return error(res, 404, 'CUSTOMER_NOT_FOUND');
       const [{ data: orders }, { data: addresses }] = await Promise.all([
-        database().from('orders').select('*').eq('user_id', profile.id).order('created_at', { ascending: false }).then(r => r, () => ({ data: [] })),
+        database().from('orders').select('*').eq('history_archived', false).eq('user_id', profile.id).order('created_at', { ascending: false }).then(r => r, () => ({ data: [] })),
         database().from('addresses').select('*').eq('user_id', profile.id).order('created_at', { ascending: false }).limit(5).then(r => r, () => ({ data: [] })),
       ]);
       const { data: items } = (orders || []).length
@@ -1985,9 +1985,9 @@ export function registerAdminRoutes(app, ctx) {
     } catch { /* function not installed yet */ }
 
     const counts = async (status) => database().from('orders')
-      .select('id', { count: 'exact', head: true }).eq('status', status)
+      .select('id', { count: 'exact', head: true }).eq('history_archived', false).eq('status', status)
       .then(r => r?.count || 0, () => 0);
-    const readPaid = (cols) => fetchAllRows(() => database().from('orders').select(cols)
+    const readPaid = (cols) => fetchAllRows(() => database().from('orders').select(cols).eq('history_archived', false)
       .in('status', PAID_ORDER_STATUSES).order('created_at').order('id'));
     const [statusCounts, all, today, month] = await Promise.all([
       (async () => {
@@ -1995,9 +1995,9 @@ export function registerAdminRoutes(app, ctx) {
         const values = await Promise.all(statuses.map(counts));
         return Object.fromEntries(statuses.map((s, i) => [s, values[i] || 0]));
       })(),
-      database().from('orders').select('id', { count: 'exact', head: true }).then(r => r?.count || 0, () => 0),
-      database().from('orders').select('id', { count: 'exact', head: true }).gte('created_at', kstPeriodStart('day').toISOString()).then(r => r?.count || 0, () => 0),
-      database().from('orders').select('id', { count: 'exact', head: true }).gte('created_at', kstPeriodStart('month').toISOString()).then(r => r?.count || 0, () => 0),
+      database().from('orders').select('id', { count: 'exact', head: true }).eq('history_archived', false).then(r => r?.count || 0, () => 0),
+      database().from('orders').select('id', { count: 'exact', head: true }).eq('history_archived', false).gte('created_at', kstPeriodStart('day').toISOString()).then(r => r?.count || 0, () => 0),
+      database().from('orders').select('id', { count: 'exact', head: true }).eq('history_archived', false).gte('created_at', kstPeriodStart('month').toISOString()).then(r => r?.count || 0, () => 0),
     ]);
     // Prefer the capture date so the fallback matches app.admin_totals(). A
     // pre-migration DB has no paid_at, hence the second attempt.
@@ -2037,7 +2037,7 @@ export function registerAdminRoutes(app, ctx) {
       });
       const sortCol = pickSort(sort, ['created_at', 'amount'], 'created_at');
       const ascending = order === 'asc';
-      let q = database().from('orders').select('*', { count: 'exact' }).order(sortCol, { ascending })
+      let q = database().from('orders').select('*', { count: 'exact' }).eq('history_archived', false).order(sortCol, { ascending })
         .range(offset, offset + pageSize - 1);
       // UI labels predate the DB enum: map legacy display values to real
       // statuses. `pending_verification` now means "verifying payment", which is
@@ -2094,7 +2094,7 @@ export function registerAdminRoutes(app, ctx) {
       if (e) {
         // Pre-migration DBs lack order_source — retry without the source filter.
         if (source && source !== 'all' && String(e.message || '').includes('order_source')) {
-          let fallback = database().from('orders').select('*').order(sortCol, { ascending })
+          let fallback = database().from('orders').select('*').eq('history_archived', false).order(sortCol, { ascending })
             .range(offset, offset + pageSize - 1);
           if (status && status !== 'all') fallback = fallback.eq('status', STATUS_ALIASES[status] || status);
           if (payment_status === 'paid') fallback = fallback.in('status', PAID_ORDER_STATUSES);
@@ -2291,7 +2291,7 @@ export function registerAdminRoutes(app, ctx) {
           .select(withSource
             ? 'id,order_number,status,amount,created_at,order_source'
             : 'id,order_number,status,amount,created_at')
-          .order('created_at', { ascending: false })
+          .eq('history_archived', false).order('created_at', { ascending: false })
           .order('id', { ascending: false });
         if (from) q = q.gte('created_at', String(from));
         if (to) q = q.lte('created_at', String(to));
@@ -2354,7 +2354,7 @@ export function registerAdminRoutes(app, ctx) {
           .select(withUtm
             ? 'id,order_number,status,amount,created_at,order_source,utm_source,utm_medium,utm_campaign,utm_content,utm_term'
             : 'id,order_number,status,amount,created_at,order_source')
-          .order('created_at', { ascending: false })
+          .eq('history_archived', false).order('created_at', { ascending: false })
           .order('id', { ascending: false });
         if (from) q = q.gte('created_at', String(from));
         if (to) q = q.lte('created_at', String(to));
@@ -3137,7 +3137,7 @@ export function registerAdminRoutes(app, ctx) {
       const to = req.query.to || '';
 
       const orderQ = () => {
-        let q = database().from('orders').select('*').order('created_at', { ascending: false }).order('id', { ascending: false });
+        let q = database().from('orders').select('*').eq('history_archived', false).order('created_at', { ascending: false }).order('id', { ascending: false });
         if (from) q = q.gte('created_at', String(from));
         if (to) q = q.lte('created_at', String(to));
         return q;
@@ -3224,7 +3224,7 @@ export function registerAdminRoutes(app, ctx) {
       const search = req.query.search || '';
       const { page, pageSize, offset } = parseListQuery(req.query, { pageSize: 50, maxPageSize: 200 });
 
-      const orderRows = await fetchAllRows(() => database().from('orders').select('*').order('created_at', { ascending: false }).order('id', { ascending: false }));
+      const orderRows = await fetchAllRows(() => database().from('orders').select('*').eq('history_archived', false).order('created_at', { ascending: false }).order('id', { ascending: false }));
 
       let orders = await adminOrderList(orderRows || []);
 
@@ -3294,7 +3294,7 @@ export function registerAdminRoutes(app, ctx) {
 
       const [catRes, orderRows, prodRes, varRes] = await Promise.all([
         database().from('categories').select('*').order('sort_order', { ascending: true }).then(r => r, () => ({ data: [] })),
-        fetchAllRows(() => database().from('orders').select('*').order('created_at', { ascending: false }).order('id', { ascending: false })).catch(() => []),
+        fetchAllRows(() => database().from('orders').select('*').eq('history_archived', false).order('created_at', { ascending: false }).order('id', { ascending: false })).catch(() => []),
         database().from('products').select('id,sku,name_ko,category_id').then(r => r, () => ({ data: [] })),
         database().from('product_variants').select('sku,product_id').then(r => r, () => ({ data: [] })),
       ]);

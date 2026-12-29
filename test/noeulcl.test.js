@@ -27,12 +27,13 @@ test('admin approval, account binding, staff removal, read-only access and revoc
   const app=express();
   app.use(express.json());
   let stored, active=true;
+  const filters=[];
   const database=()=>({from:table=>{
     let removing=false;
     const chain={
       select:()=>removing?{data:[{}]}:chain,
       eq:(field,value)=>{
-        if(table==='orders')expect([field,value]).toEqual(['order_source','website']);
+        if(table==='orders')filters.push([field,value]);
         if(removing&&field==='value->>digest'&&stored?.value?.digest===value)stored=undefined;
         return chain;
       },
@@ -70,6 +71,7 @@ test('admin approval, account binding, staff removal, read-only access and revoc
   await request(app).post(route).set('Authorization',auth).expect(404);
   const response=await read().expect(200);
   expect(response.body.rows).toHaveLength(1);
+  expect(filters).toEqual([['order_source','website'],['history_archived',false]]);
   expect(JSON.stringify(response.body)).not.toContain('private');
   active=false;
   await read().expect(403);
